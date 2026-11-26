@@ -26,5 +26,8 @@ export function adaptBashTool(definition, selection) {
 export function apply(ctx, config) {
   const selection = ctx.shellSelection.selected
   if (!isWindowsBash(selection)) return PwshTool.apply(ctx, config)
-  return PwshTool.apply(withToolRegistration(ctx, definition => adaptBashTool(definition, selection)), config)
+  const toolContext = withToolRegistration(ctx, definition => adaptBashTool(definition, selection), {
+    officialName: 'pwsh', registeredName: 'bash',
+  })
+  return PwshTool.apply(toolContext, config)
 }
