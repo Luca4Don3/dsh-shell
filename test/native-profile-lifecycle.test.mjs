@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
@@ -15,24 +14,21 @@ if (official.skip) {
   test('profile lifecycle integration requires the official runtime', { skip: official.skip }, () => {})
 } else {
   const { evaluatePluginCompatibility, getDshRuntimeVersion, bundlePatchFiles,
-    bundlePatchPaths, composeEntries } = await import('@deepseek-ai/dsh-app-boot')
-  const { entryListSchema, applyEntryPatches } = await import('@deepseek-ai/cordis-plugin-include')
+    bundlePatchPaths, composeEntries, loadOverlayPatches } = await import('@deepseek-ai/dsh-app-boot')
   const { default: z } = await import('@deepseek-ai/schemastery')
   const repository = fileURLToPath(new URL('../', import.meta.url))
-  const requireOfficial = createRequire(join(official.root, 'package.json'))
-  const { load } = requireOfficial('js-yaml')
   const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
-  const yaml = filename => load(readFileSync(filename, 'utf8'), { schema: entryListSchema })
+  const readPatch = filename => loadOverlayPatches('dsh-shell test', filename)
   const officialPackage = name => join(official.root, 'node_modules', '@deepseek-ai', name)
   const packageManifest = directory => JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8'))
   const baseDir = officialPackage('dsh-base')
   const webDir = officialPackage('dsh-web-app')
-  const baseLayers = bundlePatchPaths(baseDir, packageManifest(baseDir).dsh.bundle).map(yaml)
+  const baseLayers = bundlePatchPaths(baseDir, packageManifest(baseDir).dsh.bundle).map(readPatch)
   const nativePresetPaths = bundlePatchPaths(webDir, packageManifest(webDir).dsh.bundle)
     .filter(filename => /\/presets\/[^/]+\.patch\.yml$/.test(filename))
   assert.equal(nativePresetPaths.length, 4)
-  const coreLayers = [...baseLayers, ...nativePresetPaths.map(yaml)]
-  const pluginLayers = bundlePatchPaths(repository, manifest.dsh.bundle).map(yaml)
+  const coreLayers = [...baseLayers, ...nativePresetPaths.map(readPatch)]
+  const pluginLayers = bundlePatchPaths(repository, manifest.dsh.bundle).map(readPatch)
 
   function freeze(value) {
     if (value && typeof value === 'object' && !Object.isFrozen(value)) {
@@ -67,14 +63,17 @@ if (official.skip) {
   test('the current install manifest is accepted on the target releases and rejects out-of-range hosts', () => {
     const original = structuredClone(manifest)
     assert.equal(getDshRuntimeVersion(), official.version)
-    const range = '0.2.2-rc.1 || 0.2.2-rc.2 || 0.2.2-rc.3 || 0.2.2-rc.4 || 0.2.2-rc.5'
+    const supported = ['0.2.2-rc.1', '0.2.2-rc.2', '0.2.2-rc.3', '0.2.2-rc.4', '0.2.2-rc.5', '0.2.3-alpha.2']
+    const range = supported.join(' || ')
+    assert.equal(manifest.engines.dsh, range)
     assert.equal(manifest.peerDependencies['@deepseek-ai/dsh'], range)
+    assert.equal(manifest.peerDependenciesMeta['@deepseek-ai/dsh'].optional, true)
     assert.equal(evaluatePluginCompatibility(manifest), undefined)
-    for (const version of ['0.2.2-rc.2', '0.2.2-rc.3', '0.2.2-rc.4', '0.2.2-rc.5']) {
+    for (const version of supported) {
       assert.equal(evaluatePluginCompatibility(manifest, {}, version), undefined)
     }
-    for (const version of ['0.2.1-rc.1', '0.2.1-rc.3', '0.2.2-alpha.2', '0.2.2-rc.6', '0.3.0']) {
-      assert.ok(evaluatePluginCompatibility(manifest, {}, version))
+    for (const version of ['0.2.1-rc.3', '0.2.2-alpha.2', '0.2.2-rc.6', '0.2.2', '0.2.3-alpha.1', '0.2.3-alpha.3', '0.3.0']) {
+      assert.deepEqual(evaluatePluginCompatibility(manifest, {}, version)?.requirements, { 'engines.dsh': range })
     }
     assert.deepEqual(manifest, original)
     assert.equal(manifest.exports['./assembly'], './assembly.mjs')
@@ -95,7 +94,7 @@ if (official.skip) {
     assert.deepEqual(multiple.patch, ['./first.patch.yml', './second.patch.yml'])
     assert.throws(() => bundlePatchFiles({ patch: 123 }), /must be a file path/)
     assert.throws(() => bundlePatchPaths(repository, { patch: ['./valid.yml', null] }), /must be a file path/)
-    const sequential = pluginLayers.reduce((entries, patches) => applyEntryPatches(entries, patches,
+    const sequential = pluginLayers.reduce((entries, patches) => composeEntries([[{ insert: entries }], patches],
       () => assert.fail('a declared bundle patch should resolve its targets')), composeEntries(coreLayers))
     assert.deepEqual(sequential, composeEntries([...coreLayers, ...pluginLayers]))
   })
@@ -147,7 +146,7 @@ if (official.skip) {
     assert.deepEqual(row(result, 'dsh-shell').config, authored.at(-1).config)
     const warnings = []
     const premature = composeEntries([...baseLayers, ...pluginLayers,
-      ...nativePresetPaths.map(yaml), authored], message => warnings.push(message))
+      ...nativePresetPaths.map(readPatch), authored], message => warnings.push(message))
     assert.equal(warnings.filter(message => /preset-.*not found/.test(message)).length, 4)
     assert.equal(row(premature, 'preset-minimal').inject, undefined)
     assert.deepEqual(row(premature, 'preset-standard').config, authored[2].config)

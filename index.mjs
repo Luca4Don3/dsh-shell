@@ -1,4 +1,4 @@
-import { Service } from '@deepseek-ai/cordis'
+import { Context, Service } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import { detectInstalledShells, resolveSelection } from './selection.mjs'
 import { installPresetSelection } from './preset.mjs'
@@ -41,14 +41,16 @@ class ShellSelection extends Service {
       wslDistribution: current(config.wslDistribution) ?? undefined,
     }
     const signature = JSON.stringify(input)
-    const startup = startupSelections.get(ctx.root)
+    // Cordis 4.2 exposes the root through a symbol. Cordis 4.1 uses ctx.root.
+    const root = Context.root === undefined ? ctx.root : ctx[Context.root]
+    const startup = startupSelections.get(root)
     if (startup && startup.signature !== signature) {
       throw new Error('dsh-shell: changing the shell requires restarting DSH and creating a new session; live switching is not supported')
     }
     super(ctx, 'shellSelection')
     this.selected = startup?.selected ?? resolveSelection(input, process.platform, process.env,
       installedShells, message => ctx.logger.warn(message))
-    startupSelections.set(ctx.root, { signature, selected: this.selected })
+    startupSelections.set(root, { signature, selected: this.selected })
     this.available = installedShells
   }
 }
