@@ -25,7 +25,6 @@ jobs:
       matrix:
         dsh: [0.2.2-rc.5, 0.2.3-alpha.2]
     env:
-      DSH_OFFICIAL_ROOT: ${{ runner.temp }}/dsh-host
       DSH_OFFICIAL_VERSION: ${{ matrix.dsh }}
     steps:
       - uses: actions/checkout@v4
@@ -35,5 +34,8 @@ jobs:
         with:
           node-version: 24
       - name: Install the official DSH runtime
-        run: npm install --prefix "$DSH_OFFICIAL_ROOT" --ignore-scripts --no-audit --no-fund "@deepseek-ai/dsh@$DSH_OFFICIAL_VERSION"
+        run: |
+          host_dir="$RUNNER_TEMP/dsh-host"
+          npm install --prefix "$host_dir" --ignore-scripts --no-audit --no-fund "@deepseek-ai/dsh@$DSH_OFFICIAL_VERSION"
+          echo "DSH_OFFICIAL_ROOT=$host_dir" >> "$GITHUB_ENV"
       - run: npm run test:host
