@@ -58,8 +58,9 @@ if (host.skip) {
   const escalation = { ...command, sandbox_permissions: 'workspace-write', justification: 'Verify shell approval identity.' }
 
   for (const [label, official, selected, selection, officialName, expectedName] of [
-    ['manual POSIX', BashTool, PosixTool, { id: 'zsh', shell: 'zsh', dialect: 'posix' }, 'bash', 'zsh'],
-    ['Windows Bash', PwshTool, WindowsTool, { id: 'git-bash', runtime: 'git-bash', dialect: 'bash' }, 'pwsh', 'bash'],
+    ['manual POSIX', BashTool, PosixTool, { id: 'zsh', shell: 'zsh', dialect: 'zsh' }, 'bash', 'zsh'],
+    ['Windows Bash', PwshTool, WindowsTool,
+      { id: 'git-bash:fixture', runtime: 'git-bash', shell: 'bash', dialect: 'bash' }, 'pwsh', 'bash'],
     ...['default', 'auto'].flatMap(id => [
       [`${id} POSIX`, BashTool, PosixTool, { id, shell: 'bash', dialect: 'bash' }, 'bash', 'bash'],
       [`${id} PowerShell`, PwshTool, WindowsTool, { id, dialect: 'pwsh' }, 'pwsh', 'pwsh'],
