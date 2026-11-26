@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
+import { spawnSync } from 'node:child_process'
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { detectPosixShells, resolveSelection } from '../selection.mjs'
 
@@ -47,6 +49,37 @@ test('legacy family names and existing hashed selections both resolve', { skip: 
     const resolved = resolveSelection({ shell }, process.platform, { SHELL: '/bin/sh' }, installed)
     assert.equal(resolved.path, '/bin/sh')
     assert.equal(resolved.shell, 'sh')
+  }
+})
+
+test('relative POSIX overrides, PATH selections and SHELL launch from another cwd', { skip: process.platform === 'win32' }, () => {
+  const directory = fileURLToPath(new URL('../.temp/', import.meta.url))
+  mkdirSync(directory, { recursive: true })
+  const root = track(mkdtempSync(`${directory}shell-selection-`))
+  const bin = `${root}/bin`
+  mkdirSync(bin)
+  const path = `${bin}/sh`
+  writeFileSync(path, '#!/bin/sh\nprintf "selected shell\\n"\n', { mode: 0o755 })
+  const env = { PATH: relative(process.cwd(), bin), SHELL: '/bin/sh' }
+  const relativePath = `${env.PATH}/sh`
+  const installed = detectPosixShells(env)
+  const candidate = installed.find(item => item.path === relativePath)
+  assert.ok(candidate)
+  const configs = [{ shell: 'sh', shellPath: relativePath }, { shell: candidate.id }]
+  const paths = configs.map(config => resolveSelection(config, process.platform, env, installed).path)
+
+  mkdirSync(`${bin}/nested`)
+  symlinkSync(`${bin}/nested`, `${root}/link`)
+  const relativeShell = `${relative(process.cwd(), root)}/link/../sh`
+  const auto = resolveSelection({ shell: 'auto' }, process.platform, { ...env, SHELL: relativeShell }, installed)
+  assert.equal(auto.environmentShell?.shell, 'sh')
+  paths.push(auto.environmentShell.path)
+
+  for (const selected of paths) {
+    const launched = spawnSync(selected, [], { cwd: root, encoding: 'utf8', timeout: 3000 })
+    assert.ifError(launched.error)
+    assert.equal(launched.status, 0, launched.stderr)
+    assert.equal(launched.stdout, 'selected shell\n')
   }
 })
 

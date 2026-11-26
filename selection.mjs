@@ -24,17 +24,31 @@ function executable(path) {
   }
 }
 
+function absolutePosixPath(path) {
+  if (posix.isAbsolute(path)) return path
+  // Preserve symlink traversal in paths that include '..'.
+  return `${process.cwd().replace(/\/$/, '')}/${path}`
+}
+
 // The original login shell is only used to inherit exported variables. A host
 // without a usable SHELL (containers, CI) must not stop the plugin from
 // initializing: skip inheritance and report why.
 function environmentShell(env, report) {
-  const path = env.SHELL || userInfo().shell || '/bin/sh'
+  let path = env.SHELL
+  if (!path) {
+    try {
+      path = userInfo().shell || '/bin/sh'
+    } catch (error) {
+      report?.(`dsh-shell: skipping environment inheritance because the original user shell lookup failed (${error.message})`)
+      return undefined
+    }
+  }
   const shell = basename(path)
   if (!posixShells.includes(shell) || !executable(path)) {
     report?.(`dsh-shell: the original user shell ${JSON.stringify(path)} is unavailable or unsupported; skipping environment inheritance`)
     return undefined
   }
-  return { shell, path }
+  return { shell, path: absolutePosixPath(path) }
 }
 
 function onPaths(command, env, platform, present = exists) {
@@ -213,9 +227,10 @@ export function resolveSelection(config, platform = process.platform, env = proc
     const found = inventory.find(item => item.id === id)
       ?? (posixShells.includes(id) ? inventory.find(item => item.shell === id) : undefined)
     const shell = found?.shell ?? (posixShells.includes(id) ? id : undefined)
-    const path = config.shellPath || found?.path
-    if (!shell || !path || !executable(path)) throw new Error(`dsh-shell: ${id} executable was not found`)
-    if (basename(path) !== shell) throw new Error(`dsh-shell: shellPath must name a ${shell} executable`)
+    const candidate = config.shellPath || found?.path
+    if (!shell || !candidate || !executable(candidate)) throw new Error(`dsh-shell: ${id} executable was not found`)
+    if (basename(candidate) !== shell) throw new Error(`dsh-shell: shellPath must name a ${shell} executable`)
+    const path = absolutePosixPath(candidate)
     return { ...found, id: requested, dialect: posixDialect(shell), path, shell, environmentShell: environmentShell(env, report) }
   }
   if (nativeBash) {

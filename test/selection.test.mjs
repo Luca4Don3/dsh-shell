@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { syncBuiltinESMExports } from 'node:module'
+import os from 'node:os'
 import { test } from 'node:test'
 import { detectWslDistributions, resolveSelection } from '../selection.mjs'
 
@@ -64,4 +66,30 @@ test('auto keeps the shipped one-shot path on a POSIX host', { skip: process.pla
   assert.equal(selection.id, 'auto')
   assert.equal(selection.shell, 'bash')
   assert.equal(selection.dialect, 'bash')
+})
+
+test('POSIX selection survives a missing passwd record when SHELL is unset', { skip: process.platform === 'win32' }, t => {
+  const lookup = t.mock.method(os, 'userInfo', () => {
+    throw Object.assign(new Error('uv_os_get_passwd returned ENOENT'), { code: 'ERR_SYSTEM_ERROR' })
+  })
+  syncBuiltinESMExports()
+  try {
+    const warnings = []
+    const report = message => warnings.push(message)
+    const auto = resolveSelection({ shell: 'auto' }, process.platform, {}, [], report)
+    const explicit = resolveSelection({ shell: 'sh', shellPath: '/bin/sh' }, process.platform, {}, [], report)
+    assert.equal(auto.shell, 'bash')
+    assert.equal(explicit.path, '/bin/sh')
+    assert.equal(auto.environmentShell, undefined)
+    assert.equal(explicit.environmentShell, undefined)
+    assert.equal(warnings.length, 2)
+    for (const warning of warnings) assert.match(warning, /skipping environment inheritance.*original user shell lookup failed/)
+
+    const configured = resolveSelection({ shell: 'auto' }, process.platform, { SHELL: '/bin/sh' }, [], report)
+    assert.deepEqual(configured.environmentShell, { shell: 'sh', path: '/bin/sh' })
+    assert.equal(lookup.mock.callCount(), 2)
+  } finally {
+    lookup.mock.restore()
+    syncBuiltinESMExports()
+  }
 })

@@ -4,7 +4,7 @@
 
 English | [中文](README.zh-CN.md)
 
-Selects the shell for DSH agent commands and the `minimal` persistent terminal. v0.3.8 supports DSH `0.2.2-rc.1` through `0.2.2-rc.5` and `0.2.3-alpha.2`. The installer checks the exact versions listed in `engines.dsh`.
+Selects the shell for DSH agent commands and the `minimal` persistent terminal. v0.3.9 supports DSH `0.2.2-rc.1` through `0.2.2-rc.5` and `0.2.3-alpha.2`. The installer checks the exact versions listed in `engines.dsh`.
 
 ## Modes
 
@@ -42,9 +42,9 @@ Open **Plugins → dsh-shell**, choose a shell (and a WSL distribution when aske
 | Other POSIX | The original user shell loads first, carrying exported variables over |
 | Windows Bash | After a capability check, uses the same profile rules as POSIX Bash; a profile controls whether to source `.bashrc` |
 
-Default uses the official platform tool names. Manual tool names follow the shell that actually runs (`zsh`, `fish`, etc.; Windows Bash environments report `bash`), with matching syntax guidance. Custom presets can point at `dsh-shell/tool-posix` or `dsh-shell/tool-windows`.
+Default uses the official platform tool names. Manual tool names follow the selected shell in tool calls and approval records. The tool describes the matching syntax. Custom presets can point at `dsh-shell/tool-posix` or `dsh-shell/tool-windows`.
 
-`shellPath` in the profile patch overrides a detected installation with a same-family executable; it cannot accompany `auto`, `default` or `wsl`. Modes are startup-only: after saving, **restart the entire DSH runtime and create a new session**. Existing sessions and terminal state must not be reused as a hot-switch mechanism. Re-enabling the plugin with a different selection in the same runtime fails with a restart-required error.
+`shellPath` in the profile patch overrides a detected installation with a same-family executable. On POSIX, relative overrides resolve against the DSH process directory at startup. The setting is available for manual selections other than `wsl`. Modes are startup-only: after saving, **restart the entire DSH runtime and create a new session**. Existing sessions and terminal state must not be reused as a hot-switch mechanism. Re-enabling the plugin with a different selection in the same runtime fails with a restart-required error.
 
 ## Install
 
@@ -75,7 +75,7 @@ The `github:` spec downloads over HTTPS from codeload.github.com; an npm mirror 
 - Configuration saves do not live-switch shells. Restart after enabling/disabling/upgrading/downgrading the bundle. DSH rc.2 can keep the GUI running with a failed optional plugin; a failed assembly is reported, but this bundle does not force the entire application to exit. Resolve that error before running commands.
 - Custom executor scopes (`isolate`/`intercept`/`inject` on the official or assembly row) and a native row moved into another loader group fail explicitly. Keep the official rows and `dsh-shell/assembly` in the same unmodified scope; moving them changes sandbox scope semantics.
 - The official executor row stays disabled, so live profile edits of its raw config take effect on the next full restart, like a mode change. Auto/Manual keep their existing volatile-config behavior.
-- Verified on macOS 15+ (arm64) with a complete extracted official tree. Windows / WSL, non-PowerShell confinement and the desktop GUI activation flow have no native Windows-host run; Linux CI is not covered by the shipped workflow.
+- Verified on macOS 15+ (arm64) with a complete extracted official tree. Windows / WSL, non-PowerShell confinement and the desktop GUI activation flow await Windows-host verification.
 - Bash, Zsh, sh, dash, ksh, csh and tcsh are covered by isolated local tests. fish, mksh and ash startup tests are pending, and Windows / WSL has **no Windows-host acceptance run**.
 - Two cases carry a `known:` skip on hosted CI (`CI=true`): the fish frame and sh's initialization handshake fail there while passing in a local macOS run. The skip reason is inline in the test; remove both once the PTY interaction is fixed.
 - `npm test` requires Node.js 24, plus Python 3 for PTY tests only.
@@ -88,7 +88,7 @@ For rollback, first choose the previous Auto/manual selection, collect or cancel
 
 ## Verification
 
-`npm test` runs the portable/mock lane and shell regression fixtures. Real official-source tests are opt-in and must not be confused with the mock lane:
+CI runs the shell regression fixtures on macOS and Windows. The official-host matrix on Linux runs `npm run test:host` against DSH `0.2.2-rc.5` and `0.2.3-alpha.2` to verify linked installation, approval names, and assembly. To run the full suite with real process, sandbox and PTY checks, use:
 
 ```sh
 DSH_OFFICIAL_ROOT=/absolute/path/to/isolated/dsh npm run test:native

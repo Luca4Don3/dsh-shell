@@ -4,7 +4,7 @@
 
 [English](README.md) | 中文
 
-在 DSH 界面选择模型命令与 `minimal` 持久终端使用的 Shell。v0.3.8 支持 DSH `0.2.2-rc.1` 至 `0.2.2-rc.5`，以及 `0.2.3-alpha.2`。安装器按顶层 `engines.dsh` 中列出的精确版本校验。
+在 DSH 界面选择模型命令与 `minimal` 持久终端使用的 Shell。v0.3.9 支持 DSH `0.2.2-rc.1` 至 `0.2.2-rc.5`，以及 `0.2.3-alpha.2`。安装器按顶层 `engines.dsh` 中列出的精确版本校验。
 
 ## 模式
 
@@ -40,9 +40,9 @@ Default 不创建 SelectedExecutor，不包装命令，不启动额外登录 She
 | 其他 POSIX | 先加载本机原 Shell，继承已导出的环境变量 |
 | Windows Bash | 通过能力检查后沿用 POSIX Bash 的加载规则，由登录配置决定是否 source `.bashrc` |
 
-Default 保留官方平台工具名称。手动模式工具名称跟随实际 Shell（如 `zsh`、`fish`，Windows Bash 环境为 `bash`），描述与语法一致。自定义预设可指向 `dsh-shell/tool-posix` 或 `dsh-shell/tool-windows`。
+Default 保留官方平台工具名称。手动模式的工具调用和审批记录使用同一个 Shell 名称，工具描述会提示对应语法。自定义预设可指向 `dsh-shell/tool-posix` 或 `dsh-shell/tool-windows`。
 
-`shellPath` 可在 profile patch 中覆盖已检测到的同类 Shell 路径，不能与 `auto`、`default`、`wsl` 同用。模式只在启动时选择：保存后必须**完整重启 DSH 并新建会话**，不能复用旧会话或终端状态实现热切换。同一运行时以不同选择重新启用插件会明确报错，要求重启。
+`shellPath` 可在 profile patch 中覆盖已检测到的同类 Shell 路径。POSIX 下，相对路径以 DSH 启动时的工作目录解析。此项用于 WSL 以外的手动选择。模式只在启动时选择：保存后必须**完整重启 DSH 并新建会话**，不能复用旧会话或终端状态实现热切换。同一运行时以不同选择重新启用插件会明确报错，要求重启。
 
 ## 安装
 
@@ -86,7 +86,7 @@ dsh plugin --profile web add /absolute/path/to/dsh-shell
 
 ## 验证
 
-`npm test` 运行便携／mock 测试及 Shell 回归 fixture。真实官方源码验收是独立 opt-in 测试，不能把 mock 通过当作原生验收：
+CI 在 macOS 和 Windows 运行 Shell 回归，并在 Linux 上用官方 `0.2.2-rc.5` 和 `0.2.3-alpha.2` 运行 `npm run test:host`，覆盖本地链接加载、审批名称和装配。完整套件还检查真实子进程、沙箱和 PTY，可用以下命令运行。
 
 ```sh
 DSH_OFFICIAL_ROOT=/absolute/path/to/isolated/dsh npm run test:native
