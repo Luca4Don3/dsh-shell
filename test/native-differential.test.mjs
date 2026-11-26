@@ -47,10 +47,9 @@ if (officialRoot) {
   OfficialTerminal = await import('@deepseek-ai/dsh-terminal-bash')
   BashPersistent = await import('@deepseek-ai/dsh-tool-bash-persistent')
   PwshPersistent = await import('@deepseek-ai/dsh-tool-pwsh-persistent')
-  const { entryListSchema } = await import('@deepseek-ai/cordis-plugin-include')
-  const yaml = officialRequire('js-yaml')
+  const { loadOverlayPatches } = await import('@deepseek-ai/dsh-app-boot')
   const webRoot = dirname(officialRequire.resolve('@deepseek-ai/dsh-web-app/package.json'))
-  const minimal = yaml.load(readFileSync(join(webRoot, 'presets/minimal.patch.yml'), 'utf8'), { schema: entryListSchema })
+  const minimal = loadOverlayPatches('dsh-shell test', join(webRoot, 'presets/minimal.patch.yml'))
   const persistentRows = minimal[0].insert[0].config.plugins.find(row => row.id === 'persistent-shell').config
   minimalDescriptions = Object.fromEntries(persistentRows.filter(row => row.id.startsWith('persistent-'))
     .map(row => [row.id.replace('persistent-', ''), row.config.description]))

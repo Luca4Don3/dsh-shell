@@ -1,7 +1,5 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
@@ -285,15 +283,14 @@ if (official.skip) {
 
   const Index = await import('../index.mjs')
   const { default: AgentPreset } = await import('@deepseek-ai/dsh-agent-preset')
-  const { entryListSchema, applyEntryPatches } = await import('@deepseek-ai/cordis-plugin-include')
-  const requireOfficial = createRequire(join(official.root, 'package.json'))
-  const { load: loadYaml } = requireOfficial('js-yaml')
+  const { composeEntries, loadOverlayPatches } = await import('@deepseek-ai/dsh-app-boot')
 
   function declaredPresetRows() {
     return ['standard', 'ptc', 'cordis', 'minimal'].map(id => {
-      const text = readFileSync(join(official.root, 'node_modules', '@deepseek-ai',
-        'dsh-web-app', 'presets', `${id}.patch.yml`), 'utf8')
-      const row = loadYaml(text, { schema: entryListSchema })[0].insert[0]
+      const filename = join(official.root, 'node_modules', '@deepseek-ai',
+        'dsh-web-app', 'presets', `${id}.patch.yml`)
+      const [patch] = loadOverlayPatches('dsh-shell test', filename)
+      const [row] = patch.insert
       return { ...row, config: structuredClone(row.config), inject: ['shellSelection'] }
     })
   }
@@ -352,19 +349,18 @@ if (official.skip) {
   }
 
   test('real profile patch composition retains native executor configs and user-owned presets', () => {
-    const basePatch = loadYaml(readFileSync(join(official.root, 'node_modules', '@deepseek-ai',
-      'dsh-base', 'cordis.patch.yml'), 'utf8'), { schema: entryListSchema })
-    const base = applyEntryPatches([], basePatch, () => assert.fail('official base patch should compose'))
+    const basePatch = loadOverlayPatches('dsh-shell test', join(official.root, 'node_modules',
+      '@deepseek-ai', 'dsh-base', 'cordis.patch.yml'))
+    const base = composeEntries([basePatch], () => assert.fail('official base patch should compose'))
     const presets = declaredPresetRows()
     // Preserve an existing user's profile config through the bundle layer.
     presets[0].config.description = 'User profile description'
     presets[0].config.plugins.push({ id: 'profile-owned-plugin', name: 'profile-owned-module',
       config: { keep: { __jsExpr: 'ctx.get("profile-owned-fact")' } } })
     const authored = structuredClone([...base, ...presets])
-    const patch = loadYaml(readFileSync(new URL('../cordis.patch.yml', import.meta.url), 'utf8'),
-      { schema: entryListSchema })
+    const patch = loadOverlayPatches('dsh-shell test', fileURLToPath(new URL('../cordis.patch.yml', import.meta.url)))
     const warnings = []
-    const result = applyEntryPatches(authored, patch, message => warnings.push(message))
+    const result = composeEntries([[{ insert: authored }], patch], message => warnings.push(message))
     assert.deepEqual(warnings, [])
     for (const id of ['bash-sandbox', 'pwsh-sandbox']) {
       const original = authored.find(row => row.id === id)
@@ -387,7 +383,7 @@ if (official.skip) {
     const userConfig = { id: 'standard', description: 'A later user override', plugins: [
       { id: 'user-only-tool', name: 'user-owned-module', config: { instruction: 'literal text' } },
     ] }
-    const overridden = applyEntryPatches(result, [{ id: 'preset-standard', config: userConfig }],
+    const overridden = composeEntries([[{ insert: result }], [{ id: 'preset-standard', config: userConfig }]],
       () => assert.fail('user preset override should compose'))
     assert.deepEqual(overridden.find(row => row.id === 'preset-standard').config, userConfig)
     assert.deepEqual(result.find(row => row.id === 'preset-standard').config, presets[0].config)
