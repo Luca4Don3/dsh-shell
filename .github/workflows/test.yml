@@ -23,7 +23,7 @@ jobs:
     timeout-minutes: 18
     strategy:
       matrix:
-        dsh: [0.2.2-rc.5, 0.2.3-alpha.2]
+        dsh: [0.2.2-rc.5, 0.2.3-alpha.2, 0.3.0-rc.1]
     env:
       DSH_OFFICIAL_VERSION: ${{ matrix.dsh }}
     steps:

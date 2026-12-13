@@ -53,6 +53,13 @@ if (unavailable) {
       confined.push({ argv, policy: effective })
       return { argv, enforcement: 'native-jobs-seam', denialSignatures: [], runnerFailureRules: [] }
     } })
+    // DSH 0.3.0-rc.1 splits session data into ctx.sessionData; the projection,
+    // policy, system-prompt and working-directory chain starts only after a
+    // provider is mounted. Older hosts declare no such dependency.
+    if (Projection.inject?.includes('sessionData')) {
+      const { default: SessionData } = await import('@deepseek-ai/dsh-session-data-persisted')
+      await ctx.plugin(SessionData)
+    }
     await ctx.plugin(Projection)
     await ctx.plugin(Policy, policy)
     await ctx.plugin(JobsLocal)    // The host composition attaches its own job controller from an unscoped context.

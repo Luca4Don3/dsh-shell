@@ -11,7 +11,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 const officialRoot = process.env.DSH_OFFICIAL_ROOT
 const unavailable = !officialRoot && 'set DSH_OFFICIAL_ROOT to an isolated official DSH installation'
 const repository = fileURLToPath(new URL('../', import.meta.url))
-let officialRequire, cordis, Loader, Projection, Policy, LocalSandbox, Subprocess, Terminals
+let officialRequire, cordis, Loader, Projection, Policy, LocalSandbox, Subprocess, Terminals, SessionData
 let BashExecutor, PwshExecutor, BashTool, PwshTool, OfficialTerminal, BashPersistent, PwshPersistent
 let SelectedPosixTool, SelectedWindowsTool, SelectedTerminal, SelectedPersistent, minimalDescriptions
 
@@ -36,6 +36,12 @@ if (officialRoot) {
   cordis = await import('@deepseek-ai/cordis')
   ;({ Loader } = await import('@deepseek-ai/cordis-plugin-loader'))
   ;({ default: Projection } = await import('@deepseek-ai/dsh-session-projection'))
+  if (Projection.inject?.includes('sessionData')) {
+    // DSH 0.3.0 splits session data into ctx.sessionData; the projection and
+    // policy chain below activates only with a provider mounted. Older hosts
+    // declare no such dependency and ship no package to import.
+    ;({ default: SessionData } = await import('@deepseek-ai/dsh-session-data-persisted'))
+  }
   ;({ default: Policy } = await import('@deepseek-ai/dsh-sandbox-policy'))
   ;({ default: LocalSandbox } = await import('@deepseek-ai/dsh-sandbox-local'))
   ;({ default: Subprocess } = await import('@deepseek-ai/dsh-subprocess-local'))
@@ -106,7 +112,11 @@ test('native differential: default one-shot registrations match genuine Bash and
       // Exercise the real upstream optional-jobs registration path too.
       for (const context of [baseline, candidate]) {
         const jobContext = { jobs: {}, effect(setup) { const cleanup = setup(); if (typeof cleanup === 'function') this.cleanup = cleanup } }
-        for (const injection of context.injections) injection.callback(jobContext)
+        // Cordis fires an injection only when its services exist; DSH 0.3.0
+        // also records an execHosts injection this lane does not compose.
+        for (const injection of context.injections) {
+          if (injection.names.every(name => name in jobContext)) injection.callback(jobContext)
+        }
         jobContext.cleanup?.() // real upstream jobs removal restores foreground registration
       }
       assert.deepEqual(catalog(candidate.definitions), catalog(baseline.definitions))
@@ -187,6 +197,7 @@ async function runtime(t, files, mode, candidate) {
   files.cleanups.push(async () => { await ctx.fiber.dispose() })
   ctx.reflect.provide('shellSelection', { selected: process.platform === 'win32'
     ? { id: 'default', dialect: 'pwsh' } : { id: 'default', dialect: 'bash', shell: 'bash' } })
+  if (SessionData) await mount(ctx, SessionData)
   await mount(ctx, Projection)
   await mount(ctx, Policy, { mode, workspaceRoot: files.workdir })
   await mount(ctx, LocalSandbox)

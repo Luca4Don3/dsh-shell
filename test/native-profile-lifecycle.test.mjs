@@ -26,7 +26,9 @@ if (official.skip) {
   const baseLayers = bundlePatchPaths(baseDir, packageManifest(baseDir).dsh.bundle).map(readPatch)
   const nativePresetPaths = bundlePatchPaths(webDir, packageManifest(webDir).dsh.bundle)
     .filter(filename => /\/presets\/[^/]+\.patch\.yml$/.test(filename))
-  assert.equal(nativePresetPaths.length, 4)
+  // 0.3.0-rc.1 adds the shell-free chat preset; the four shell presets remain.
+  assert.ok([4, 5].includes(nativePresetPaths.length),
+    `unexpected official preset patches: ${nativePresetPaths.length}`)
   const coreLayers = [...baseLayers, ...nativePresetPaths.map(readPatch)]
   const pluginLayers = bundlePatchPaths(repository, manifest.dsh.bundle).map(readPatch)
 
@@ -63,7 +65,7 @@ if (official.skip) {
   test('the current install manifest is accepted on the target releases and rejects out-of-range hosts', () => {
     const original = structuredClone(manifest)
     assert.equal(getDshRuntimeVersion(), official.version)
-    const supported = ['0.2.2-rc.1', '0.2.2-rc.2', '0.2.2-rc.3', '0.2.2-rc.4', '0.2.2-rc.5', '0.2.3-alpha.2']
+    const supported = ['0.2.2-rc.1', '0.2.2-rc.2', '0.2.2-rc.3', '0.2.2-rc.4', '0.2.2-rc.5', '0.2.3-alpha.2', '0.3.0-rc.1']
     const range = supported.join(' || ')
     assert.equal(manifest.engines.dsh, range)
     assert.equal(manifest.peerDependencies['@deepseek-ai/dsh'], range)
@@ -72,7 +74,7 @@ if (official.skip) {
     for (const version of supported) {
       assert.equal(evaluatePluginCompatibility(manifest, {}, version), undefined)
     }
-    for (const version of ['0.2.1-rc.3', '0.2.2-alpha.2', '0.2.2-rc.6', '0.2.2', '0.2.3-alpha.1', '0.2.3-alpha.3', '0.3.0']) {
+    for (const version of ['0.2.1-rc.3', '0.2.2-alpha.2', '0.2.2-rc.6', '0.2.2', '0.2.3-alpha.1', '0.2.3-alpha.3', '0.3.0-alpha.1', '0.3.0']) {
       assert.deepEqual(evaluatePluginCompatibility(manifest, {}, version)?.requirements, { 'engines.dsh': range })
     }
     assert.deepEqual(manifest, original)
