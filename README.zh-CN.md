@@ -4,7 +4,7 @@
 
 [English](README.md) | 中文
 
-在 DSH 界面选择模型命令与 `minimal` 持久终端使用的 Shell。v0.3.10 支持 DSH `0.2.2-rc.1` 至 `0.2.2-rc.5`、`0.2.3-alpha.2` 与 `0.3.0-rc.1`。安装器按顶层 `engines.dsh` 中列出的精确版本校验。
+在 DSH 界面选择模型命令与 `minimal` 持久终端使用的 Shell。v0.3.11 支持 DSH `0.2.2-rc.1` 至 `0.2.2-rc.5`、`0.2.3-alpha.2` 至 `0.2.3-alpha.4`、`0.3.0-alpha.1` 与 `0.3.0-rc.1`。安装器按顶层 `engines.dsh` 中列出的精确版本校验。
 
 ## 模式
 
@@ -68,6 +68,7 @@ dsh plugin --profile web add /absolute/path/to/dsh-shell
 - WSL 只允许 `danger-full-access`，受限模式下明确失败；其他 Windows Shell 继续经过 DSH 沙箱。
 - v0.3.8 按当前 Cordis 的根上下文接口缓存启动选择，使插件重新加载后仍能识别启动时选定的 Shell。Auto 和 Manual 支持 DSH 0.2.2 的两种持久终端初始化帧，并按选定的 Shell 方言转换。
 - v0.3.10 验收（2026-12-13）：在隔离的官方 `0.3.0-rc.1` 树上，host 套件 42/43 通过（唯一跳过是本 clone 缺少固定 v0.2 legacy blob 的环境性跳过），差分套件 6/6 通过，含真实子进程环境对照、真实工作区沙箱拒绝与官方 PTY 传输——首次让沙箱与 PTY 用例真实执行而非延后补测。DSH 0.3.0-rc.1 新增不含 Shell 工具的 `chat` 预设，无需适配；四个 Shell 预设不变。官方 jobs 夹具在宿主需要时挂载 `dsh-session-data-persisted`：0.3.0 起 projection／policy／提示词／工作目录链依赖其 `ctx.sessionData`，旧宿主自动跳过。
+- v0.3.11 验收（2026-12-13）：剩余预发布版本逐版本在隔离固定夹具上验收并加入 `engines.dsh`——`0.2.3-alpha.3`、`0.2.3-alpha.4` 与 `0.3.0-alpha.1`（三者均为 cordis 4.2.0／loader 1.2.0／schemastery 3.20.0 稳定版）。`0.3.0-alpha.1` 与 `0.3.0-rc.1` 共享 sessionData／exec-host／chat 预设面；`0.2.3-alpha.3` 与 `-alpha.4` 仍是 sessionData 之前的形态，持久帧在全部支持版本逐字一致。差分套件的有意超时阶段现在接受官方 deadline 的两种浮出形式（渲染标记，或每个支持版本都相同的 startSend 拒绝竞态）；合成 session 补上了 alpha.4 工作目录读取所要求的不带守卫的 `readonlyView`。
 - v0.3.3 修复 Auto/Manual 下的工具注册参数丢失：适配代理原先只转交 definition，会吞掉 DSH 0.2.2 的 `register(definition, { when })` 第二参数，导致按步骤的条件工具激活失效。现按原样透传全部尾随参数（含显式 undefined）。Default 模式完全绕过该代理，不受影响。
 - v0.3.4 修复 DSH `0.2.2-rc.1`／Cordis `4.1.0` 的配置事件兼容问题：新版通过首参传入作用域，不再绑定 `this`。预设监听器同时接受新旧调用方式，避免空值异常连带阻断其他插件和官方组件加载。终端与持久工具继承官方依赖声明，补齐新版工作目录服务；原生终端同时兼容新旧原始配置入口，保留作者指定的方言。不改写个人配置或自定义预设。
 - 保存配置不会热切换 Shell；启用、禁用、升级或回退组合包后都应重启。DSH rc.2 的可选插件失败不会必然使整个 GUI 退出；装配失败会报告错误，但本插件不强制终止应用。修复错误后才能继续运行命令。
@@ -87,7 +88,7 @@ dsh plugin --profile web add /absolute/path/to/dsh-shell
 
 ## 验证
 
-CI 在 macOS 和 Windows 运行 Shell 回归，并在 Linux 上用官方 `0.2.2-rc.5`、`0.2.3-alpha.2` 和 `0.3.0-rc.1` 运行 `npm run test:host`，覆盖本地链接加载、审批名称和装配。完整套件还检查真实子进程、沙箱和 PTY，可用以下命令运行。
+CI 在 macOS 和 Windows 运行 Shell 回归，并在 Linux 上用官方 `0.2.2-rc.5`、`0.2.3-alpha.2` 至 `0.2.3-alpha.4`、`0.3.0-alpha.1` 和 `0.3.0-rc.1` 运行 `npm run test:host`，覆盖本地链接加载、审批名称和装配。完整套件还检查真实子进程、沙箱和 PTY，可用以下命令运行。
 
 ```sh
 DSH_OFFICIAL_ROOT=/absolute/path/to/isolated/dsh npm run test:native

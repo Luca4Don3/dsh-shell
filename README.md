@@ -4,7 +4,7 @@
 
 English | [中文](README.zh-CN.md)
 
-Selects the shell for DSH agent commands and the `minimal` persistent terminal. v0.3.10 supports DSH `0.2.2-rc.1` through `0.2.2-rc.5`, `0.2.3-alpha.2` and `0.3.0-rc.1`. The installer checks the exact versions listed in `engines.dsh`.
+Selects the shell for DSH agent commands and the `minimal` persistent terminal. v0.3.11 supports DSH `0.2.2-rc.1` through `0.2.2-rc.5`, `0.2.3-alpha.2` through `0.2.3-alpha.4`, `0.3.0-alpha.1` and `0.3.0-rc.1`. The installer checks the exact versions listed in `engines.dsh`.
 
 ## Modes
 
@@ -71,6 +71,7 @@ The `github:` spec downloads over HTTPS from codeload.github.com; an npm mirror 
 - WSL requires `danger-full-access` and fails in confined modes; other Windows shells keep DSH's sandbox.
 - v0.3.8 uses the root-context API of the installed Cordis version to keep the startup choice across plugin reloads. For DSH 0.2.2, Auto and Manual accept both versions of the persistent terminal's initialization frame and translate it for the selected shell.
 - v0.3.10 acceptance (2026-12-13): against an isolated official `0.3.0-rc.1` tree the host suite passes 42/43 (one skip is the pinned v0.2 legacy blob, unavailable in this clone) and the differential suite passes 6/6, including real scrubbed-environment subprocess runs, a genuine workspace sandbox denial, and the official PTY transport — the first run with sandbox and PTY cases executed rather than deferred. DSH 0.3.0-rc.1 adds the shell-free `chat` preset, which needs no adaptation; the four shell presets are unchanged. The official jobs fixture now mounts `dsh-session-data-persisted` when the host requires it: from 0.3.0 the projection/policy/prompt/working-directory chain depends on its `ctx.sessionData`. Older hosts skip that mount.
+- v0.3.11 acceptance (2026-12-13): the remaining prereleases are verified per-version on isolated pinned fixtures and added to `engines.dsh` — `0.2.3-alpha.3`, `0.2.3-alpha.4` and `0.3.0-alpha.1` (all cordis 4.2.0 / loader 1.2.0 / schemastery 3.20.0 stable). 0.3.0-alpha.1 shares 0.3.0-rc.1's sessionData/exec-host/chat-preset surfaces; 0.2.3-alpha.3 and -alpha.4 keep the pre-sessionData shape, and the persistent frame is byte-identical across every supported release. The differential's intentional-timeout stage now accepts both official deadline forms (rendered markers, or the startSend refusal race that exists identically on every supported release), and its synthetic session provides the `readonlyView` that alpha.4's working-directory read requires unguarded.
 - v0.3.4 acceptance matrix (2026-11-19): the official-tree native suite was run against isolated, version-pinned fixtures (`DSH_OFFICIAL_ROOT` + `DSH_OFFICIAL_VERSION`) of every 0.2.2 release candidate, rc.1 through rc.5. Each release passes 39 of 42 cases; the 2 failures are the sandbox-denial and PTY cases, which cannot allocate `sandbox-exec` or pty devices from inside a nested DSH sandbox and must be re-run from a plain terminal against a complete official tree for final sign-off, and 1 case is the Windows-platform selector skip. No composition, registration or preset-adaptation regression appeared across rc.1–rc.5.
 - Independent custom preset registrations are not auto-adapted. Their official tools may still describe Bash while a manually selected global executor runs another shell; use the opt-in adapters. Runtime preset views show adapted rows in Auto/Manual, while the official config editor persists authored raw configuration.
 - Configuration saves do not live-switch shells. Restart after enabling/disabling/upgrading/downgrading the bundle. DSH rc.2 can keep the GUI running with a failed optional plugin; a failed assembly is reported, but this bundle does not force the entire application to exit. Resolve that error before running commands.
@@ -89,7 +90,7 @@ For rollback, first choose the previous Auto/manual selection, collect or cancel
 
 ## Verification
 
-CI runs the shell regression fixtures on macOS and Windows. The official-host matrix on Linux runs `npm run test:host` against DSH `0.2.2-rc.5`, `0.2.3-alpha.2` and `0.3.0-rc.1` to verify linked installation, approval names, and assembly. To run the full suite with real process, sandbox and PTY checks, use:
+CI runs the shell regression fixtures on macOS and Windows. The official-host matrix on Linux runs `npm run test:host` against DSH `0.2.2-rc.5`, `0.2.3-alpha.2` through `0.2.3-alpha.4`, `0.3.0-alpha.1` and `0.3.0-rc.1` to verify linked installation, approval names, and assembly. To run the full suite with real process, sandbox and PTY checks, use:
 
 ```sh
 DSH_OFFICIAL_ROOT=/absolute/path/to/isolated/dsh npm run test:native
