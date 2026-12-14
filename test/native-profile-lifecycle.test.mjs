@@ -177,7 +177,9 @@ if (official.skip) {
         { id: 'wsl', label: 'Fixture WSL' },
       ]
       const declaration = source => runInNewContext(schemaExpression(source),
-        { z, installedShells: inventory, wslDistributions: [], distributionLabel: item => item.name },
+        // The shipping Config also references the deduplicated list; both names stay
+        // available so an older pinned baseline keeps evaluating in this sandbox.
+        { z, installedShells: inventory, listedShells: inventory, wslDistributions: [], distributionLabel: item => item.name },
         { timeout: 1000 })
       const oldSchema = declaration(legacy.stdout)
       const newSchema = declaration(readFileSync(new URL('../index.mjs', import.meta.url), 'utf8'))
