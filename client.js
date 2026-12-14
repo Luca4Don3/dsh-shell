@@ -27,6 +27,7 @@ window.__ModuleLoader__.load({
       unavailable: 'Shell settings are unavailable.',
       noChoices: 'The host did not provide shell choices.',
       readOnly: 'This profile is read-only.',
+      legacySelected: 'current value (legacy)',
       save: 'Save',
       saving: 'Saving…',
       saved: 'Saved. Restart DSH and start a new session to use this shell.',
@@ -47,6 +48,7 @@ window.__ModuleLoader__.load({
       unavailable: 'Shell 配置暂不可用。',
       noChoices: 'Host 未提供可用的 Shell 选项。',
       readOnly: '当前 profile 为只读。',
+      legacySelected: '当前配置（兼容旧值）',
       save: '保存',
       saving: '保存中…',
       saved: '已保存。重启 DSH 并新建会话后使用所选 Shell。',
@@ -136,6 +138,26 @@ window.__ModuleLoader__.load({
       return options(schema, field).map(option => option.value)
     }
 
+    // Family aliases such as `zsh` or `bash` remain in the Config union so a
+    // profile that saved one still loads, but they only name "the first
+    // installation" of a family the list already shows by path. Hide them
+    // unless the saved value is one of them, which keeps that row visible.
+    const MODE_VALUES = new Set(['auto', 'default', 'wsl', 'pwsh7', 'powershell'])
+    function isFamilyAlias(value) {
+      return typeof value === 'string' && !value.includes(':') && !MODE_VALUES.has(value)
+    }
+    // An installation id names its family, so the list can tell which alias a
+    // row already covers: `posix-zsh:<hash>` and `git-bash:<hash>` stand for the
+    // `zsh` and `bash` aliases. An alias with no installation row stays visible.
+    function familyOf(value) {
+      const colon = value.indexOf(':')
+      if (colon < 0) return undefined
+      const prefix = value.slice(0, colon)
+      if (prefix.startsWith('posix-')) return prefix.slice('posix-'.length)
+      if (prefix === 'git-bash' || prefix === 'msys2' || prefix === 'cygwin') return 'bash'
+      return undefined
+    }
+
     function operations(base, draft, shellOptions, distributions) {
       if (!shellOptions.includes(draft.shell)) throw new Error('Selected shell is unavailable')
       if (draft.shell === 'wsl' && !distributions.includes(draft.wslDistribution)) {
@@ -168,7 +190,12 @@ window.__ModuleLoader__.load({
         const state = React.useSyncExternalStore(subscribeForm, readForm)
         const document = React.useSyncExternalStore(subscribeMirror, readMirror)
         const schema = document.view?.namespaces.find((row) => row.ns === entryId)?.schema
-        const shellItems = options(schema, 'shell')
+        const savedShell = state.value?.shell ?? 'auto'
+        const allShellItems = options(schema, 'shell')
+        const installedFamilies = new Set(allShellItems.map(item => familyOf(item.value)).filter(Boolean))
+        const shellItems = allShellItems.filter(item => !isFamilyAlias(item.value)
+          || item.value === savedShell
+          || !installedFamilies.has(item.value))
         const shellOptions = shellItems.map(item => item.value)
         const distributionItems = options(schema, 'wslDistribution')
         const distributions = distributionItems.map(item => item.value)
@@ -243,7 +270,8 @@ window.__ModuleLoader__.load({
                     wslDistribution: shell === 'wsl' ? current.wslDistribution || distributions[0] || '' : '' })
                   setMessage(null)
                 },
-              }, shellItems.map(({ value, label }) => h('option', { key: value, value }, label))),
+              }, shellItems.map(({ value, label }) => h('option', { key: value, value },
+                isFamilyAlias(value) ? value + ' · ' + t('legacySelected') : label))),
               h('p', { className: 'ts-hint', id: 'dsh-shell-shell-hint' }, t(mode))),
             current.shell === 'wsl' && distributions.length > 0 ? h('div', { className: 'ts-field' },
               h('div', { className: 'ts-head' },

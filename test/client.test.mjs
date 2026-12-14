@@ -178,3 +178,46 @@ test('a rejected save reloads the latest configuration so a fresh selection can 
   await find(render(), 'button').props.onClick()
   assert.deepEqual(revisions, ['first', 'latest'])
 })
+test('the shell list hides family aliases and keeps a saved alias visible', () => {
+  const schema = { uid: 1, refs: {
+    1: { type: 'object', dict: { shell: 2 } },
+    2: { type: 'union', list: [3, 4, 5, 6, 7] },
+    3: { type: 'const', value: 'auto' },
+    4: { type: 'const', value: 'default' },
+    5: { type: 'const', value: 'bash', meta: { description: 'bash · default installation (legacy)' } },
+    6: { type: 'const', value: 'posix-bash:b1fd29', meta: { description: 'bash · /bin/bash' } },
+    7: { type: 'const', value: 'posix-zsh:4e61fc', meta: { description: 'zsh · /opt/homebrew/bin/zsh' } },
+  } }
+  function page(value) {
+    let component
+    const React = {
+      createElement: (type, props, ...children) => ({ type, props, children }),
+      useSyncExternalStore: (_subscribe, read) => read(),
+      useState: (initial) => [initial, () => {}],
+    }
+    const module = bundle.factory((name) => (name === 'react' ? React : { Button: 'button' }))
+    const state = { status: 'ready', writable: true, revision: 1, value }
+    module.apply({
+      locale: { bind: () => (key) => key, register() {} },
+      configForms: {
+        get: () => ({ subscribe() {}, getSnapshot: () => state }),
+        describe: () => ({ subscribe() {}, getSnapshot: () => ({ view: { namespaces: [{ ns: 'dsh-shell', schema }] } }) }),
+        whileServed: (_entries, register) => register(),
+      },
+      slots: { inject: (_slot, register) => register(), register: (_options, value) => { component = value } },
+      effect: (register) => register(),
+    })
+    const tree = component()
+    const find = (node, type) => (node?.type === type ? node
+      : node?.children?.flat(Infinity).map((child) => find(child, type)).find(Boolean))
+    return find(tree, 'select')
+  }
+  const values = (select) => select.children.flat(Infinity).map((option) => option.props.value)
+  // An installation is selected: the family alias that duplicates it is hidden.
+  assert.deepEqual(values(page({ shell: 'posix-bash:b1fd29' })), ['auto', 'default', 'posix-bash:b1fd29', 'posix-zsh:4e61fc'])
+  // A profile that saved the alias keeps exactly that one row, labelled as legacy.
+  const legacy = page({ shell: 'bash' })
+  assert.deepEqual(values(legacy), ['auto', 'default', 'bash', 'posix-bash:b1fd29', 'posix-zsh:4e61fc'])
+  const aliasRow = legacy.children.flat(Infinity).find((option) => option.props.value === 'bash')
+  assert.equal(aliasRow.children.flat().join(''), 'bash · legacySelected')
+})
