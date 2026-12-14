@@ -4,7 +4,7 @@
 
 [English](README.md) | 中文
 
-在 DSH 界面选择模型命令与 `minimal` 持久终端使用的 Shell。v0.3.13 支持 DSH `0.2.2-rc.1` 至 `0.2.2-rc.5`、`0.2.3-alpha.2` 至 `0.2.3-alpha.4`、`0.3.0-alpha.1` 与 `0.3.0-rc.1`。安装器按顶层 `engines.dsh` 中列出的精确版本校验。
+在 DSH 界面选择模型命令与 `minimal` 持久终端使用的 Shell。v0.3.14 支持 DSH `0.2.2-rc.1` 至 `0.2.2-rc.5`、`0.2.3-alpha.2` 至 `0.2.3-alpha.4`、`0.3.0-alpha.1` 与 `0.3.0-rc.1`。安装器按顶层 `engines.dsh` 中列出的精确版本校验。
 
 ## 模式
 
@@ -71,6 +71,7 @@ dsh plugin --profile web add /absolute/path/to/dsh-shell
 - v0.3.11 验收（2026-12-13）：剩余预发布版本逐版本在隔离固定夹具上验收并加入 `engines.dsh`——`0.2.3-alpha.3`、`0.2.3-alpha.4` 与 `0.3.0-alpha.1`（三者均为 cordis 4.2.0／loader 1.2.0／schemastery 3.20.0 稳定版）。`0.3.0-alpha.1` 与 `0.3.0-rc.1` 共享 sessionData／exec-host／chat 预设面；`0.2.3-alpha.3` 与 `-alpha.4` 仍是 sessionData 之前的形态，持久帧在全部支持版本逐字一致。差分套件的有意超时阶段现在接受官方 deadline 的两种浮出形式（渲染标记，或每个支持版本都相同的 startSend 拒绝竞态）；合成 session 补上了 alpha.4 工作目录读取所要求的不带守卫的 `readonlyView`。
 - v0.3.12 把组合包页面改成 DSH 官方设置卡片样式：14/500 小标题、13 号次级说明、`--dsw-alias-bg-module-platform` 灰底字段面板配 0.5px 分隔线、13/500 字段标签、34px 选择控件与 12 号三级提示；保存按钮取自官方 `Button` 原语，全部文案走 Client locale 服务。原生控件统一重置为与标签一致的中文字体栈。页面还去掉了渲染后 effect：草稿为 null 时直接跟随 Host 值，保存被拒时立刻显示重新读取的配置。
 - v0.3.13 只列出真实检测到的安装。`bash`、`zsh` 这类族名别名仍保留在 Config union 里，旧配置照常加载；但当同一族已有按路径列出的安装时，页面不再显示这些别名。别名只在它正是当前保存值时出现，并标注为兼容旧值。以出厂 macOS 为例，列表由 17 行降到 10 行，其余全部是可执行文件。
+- v0.3.14 默认只列常用 Shell——Bash、Zsh、Fish 的安装项，加上 Native Default 与平台自带的 PowerShell／WSL 行——其余收进 **显示全部 Shell (N)** 控件。macOS 和多数 Linux 无论你是否用过都会自带 `sh`、`dash`、`ksh`、`csh`、`tcsh`，它们不再挤占下拉；展开后仍可选中，且当它正是保存值时始终显示。
 - v0.3.3 修复 Auto/Manual 下的工具注册参数丢失：适配代理原先只转交 definition，会吞掉 DSH 0.2.2 的 `register(definition, { when })` 第二参数，导致按步骤的条件工具激活失效。现按原样透传全部尾随参数（含显式 undefined）。Default 模式完全绕过该代理，不受影响。
 - v0.3.4 修复 DSH `0.2.2-rc.1`／Cordis `4.1.0` 的配置事件兼容问题：新版通过首参传入作用域，不再绑定 `this`。预设监听器同时接受新旧调用方式，避免空值异常连带阻断其他插件和官方组件加载。终端与持久工具继承官方依赖声明，补齐新版工作目录服务；原生终端同时兼容新旧原始配置入口，保留作者指定的方言。不改写个人配置或自定义预设。
 - 保存配置不会热切换 Shell；启用、禁用、升级或回退组合包后都应重启。DSH rc.2 的可选插件失败不会必然使整个 GUI 退出；装配失败会报告错误，但本插件不强制终止应用。修复错误后才能继续运行命令。

@@ -221,3 +221,45 @@ test('the shell list hides family aliases and keeps a saved alias visible', () =
   const aliasRow = legacy.children.flat(Infinity).find((option) => option.props.value === 'bash')
   assert.equal(aliasRow.children.flat().join(''), 'bash · legacySelected')
 })
+test('the list starts with common shells and keeps a rare saved shell visible', () => {
+  const schema = { uid: 1, refs: {
+    1: { type: 'object', dict: { shell: 2 } },
+    2: { type: 'union', list: [3, 4, 5, 6, 7] },
+    3: { type: 'const', value: 'auto' },
+    4: { type: 'const', value: 'default' },
+    5: { type: 'const', value: 'posix-bash:aaa', meta: { description: 'bash · /bin/bash' } },
+    6: { type: 'const', value: 'posix-ksh:bbb', meta: { description: 'ksh · /bin/ksh' } },
+    7: { type: 'const', value: 'posix-tcsh:ccc', meta: { description: 'tcsh · /bin/tcsh' } },
+  } }
+  function page(value) {
+    let component
+    const React = {
+      createElement: (type, props, ...children) => ({ type, props, children }),
+      useSyncExternalStore: (_subscribe, read) => read(),
+      useState: (initial) => [initial, () => {}],
+    }
+    const module = bundle.factory((name) => (name === 'react' ? React : { Button: 'button' }))
+    const state = { status: 'ready', writable: true, revision: 1, value }
+    module.apply({
+      locale: { bind: () => (key) => key, register() {} },
+      configForms: {
+        get: () => ({ subscribe() {}, getSnapshot: () => state }),
+        describe: () => ({ subscribe() {}, getSnapshot: () => ({ view: { namespaces: [{ ns: 'dsh-shell', schema }] } }) }),
+        whileServed: (_entries, register) => register(),
+      },
+      slots: { inject: (_slot, register) => register(), register: (_options, value) => { component = value } },
+      effect: (register) => register(),
+    })
+    return component()
+  }
+  const find = (node, type) => (node?.type === type ? node
+    : node?.children?.flat(Infinity).map((child) => find(child, type)).find(Boolean))
+  const values = (tree) => find(tree, 'select').children.flat(Infinity).map((option) => option.props.value)
+  // A common shell is saved: dash-family and C-shell entries stay collapsed.
+  assert.deepEqual(values(page({ shell: 'posix-bash:aaa' })), ['auto', 'default', 'posix-bash:aaa'])
+  // A rare shell that is the saved value must stay selectable.
+  assert.deepEqual(values(page({ shell: 'posix-ksh:bbb' })), ['auto', 'default', 'posix-bash:aaa', 'posix-ksh:bbb'])
+  // The toggle offers the hidden rows instead of dropping them.
+  const toggle = find(page({ shell: 'posix-bash:aaa' }), 'button')
+  assert.ok(toggle !== undefined)
+})

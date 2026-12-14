@@ -27,6 +27,8 @@ window.__ModuleLoader__.load({
       unavailable: 'Shell settings are unavailable.',
       noChoices: 'The host did not provide shell choices.',
       readOnly: 'This profile is read-only.',
+      showAll: 'Show all shells',
+      showCommon: 'Common shells only',
       legacySelected: 'current value (legacy)',
       save: 'Save',
       saving: 'Saving…',
@@ -48,6 +50,8 @@ window.__ModuleLoader__.load({
       unavailable: 'Shell 配置暂不可用。',
       noChoices: 'Host 未提供可用的 Shell 选项。',
       readOnly: '当前 profile 为只读。',
+      showAll: '显示全部 Shell',
+      showCommon: '只显示常用 Shell',
       legacySelected: '当前配置（兼容旧值）',
       save: '保存',
       saving: '保存中…',
@@ -157,6 +161,17 @@ window.__ModuleLoader__.load({
       if (prefix === 'git-bash' || prefix === 'msys2' || prefix === 'cygwin') return 'bash'
       return undefined
     }
+    // Every macOS and most Linux hosts ship dash, ksh, csh and tcsh, so a list
+    // built from "what runs here" is long before the person chooses anything.
+    // Start from the shells people actually pick; the rest stay one toggle away
+    // and always appear when they are the saved value.
+    const COMMON_FAMILIES = new Set(['bash', 'zsh', 'fish'])
+    const COMMON_IDS = new Set(['auto', 'default', 'pwsh7', 'powershell', 'wsl'])
+    function isCommonShell(value) {
+      if (COMMON_IDS.has(value)) return true
+      const family = isFamilyAlias(value) ? value : familyOf(value)
+      return family !== undefined && COMMON_FAMILIES.has(family)
+    }
 
     function operations(base, draft, shellOptions, distributions) {
       if (!shellOptions.includes(draft.shell)) throw new Error('Selected shell is unavailable')
@@ -193,18 +208,22 @@ window.__ModuleLoader__.load({
         const savedShell = state.value?.shell ?? 'auto'
         const allShellItems = options(schema, 'shell')
         const installedFamilies = new Set(allShellItems.map(item => familyOf(item.value)).filter(Boolean))
-        const shellItems = allShellItems.filter(item => !isFamilyAlias(item.value)
-          || item.value === savedShell
-          || !installedFamilies.has(item.value))
-        const shellOptions = shellItems.map(item => item.value)
-        const distributionItems = options(schema, 'wslDistribution')
-        const distributions = distributionItems.map(item => item.value)
         // A null draft follows the Host values, so a rejected save (or another
         // tab writing the same namespace) shows the reloaded configuration
         // without an effect that runs after the first paint.
         const [draft, setDraft] = React.useState(null)
         const [saving, setSaving] = React.useState(false)
         const [message, setMessage] = React.useState(null)
+        const [showAll, setShowAll] = React.useState(false)
+        const withoutAliases = allShellItems.filter(item => !isFamilyAlias(item.value)
+          || item.value === savedShell
+          || !installedFamilies.has(item.value))
+        const shellItems = withoutAliases.filter(item => showAll || isCommonShell(item.value)
+          || item.value === savedShell)
+        const hiddenCount = withoutAliases.length - shellItems.length
+        const shellOptions = shellItems.map(item => item.value)
+        const distributionItems = options(schema, 'wslDistribution')
+        const distributions = distributionItems.map(item => item.value)
 
         const header = h('h4', { className: 'ts-title' }, t('title'))
         if (state.status !== 'ready') {
@@ -290,6 +309,10 @@ window.__ModuleLoader__.load({
               h('p', { className: 'ts-hint', id: 'dsh-shell-wsl-hint' }, t('distributionHint'))) : null),
           h('div', { className: 'ts-actions' },
             h(Button, { variant: 'primary', disabled: !canSave, onClick: save }, saving ? t('saving') : t('save')),
+            hiddenCount > 0 || showAll
+              ? h(Button, { variant: 'ghost', size: 'sm', disabled: saving, onClick: () => setShowAll(!showAll) },
+                showAll ? t('showCommon') : t('showAll') + (hiddenCount > 0 ? ' (' + hiddenCount + ')' : ''))
+              : null,
             !state.writable ? h('span', { className: 'ts-status', 'data-tone': 'muted' }, t('readOnly')) : null,
             message === null ? null : h('span', {
               className: 'ts-status',
