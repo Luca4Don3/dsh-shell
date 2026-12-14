@@ -1,12 +1,16 @@
 import { Context, Service } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
-import { detectInstalledShells, resolveSelection } from './selection.mjs'
+import { detectInstalledShells, listedInstallations, preferInstallations, resolveSelection } from './selection.mjs'
 import { installPresetSelection } from './preset.mjs'
 
 export const name = 'dsh-shell'
 export const inject = ['systemPrompt']
 const detectionWarnings = []
-const installedShells = detectInstalledShells(process.platform, process.env, { report: message => detectionWarnings.push(message) })
+const detectedShells = detectInstalledShells(process.platform, process.env, { report: message => detectionWarnings.push(message) })
+// Newest installation first per POSIX family, and one row per family in the
+// chooser: a second zsh means "use the newer build", not "pick a path".
+const installedShells = preferInstallations(detectedShells)
+const listedShells = listedInstallations(installedShells)
 const wsl = installedShells.find(item => item.id === 'wsl')
 const wslDistributions = wsl?.distributionDetails ?? []
 function distributionLabel(item) {
@@ -16,8 +20,8 @@ function distributionLabel(item) {
 
 export const Config = z.object({
   shell: z.union(['auto', z.const('default').description('Default · DSH native passthrough'),
-    ...installedShells.map(item => z.const(item.id).description(item.label ?? item.id)),
-    ...[...new Set(installedShells.map(item => item.shell).filter(Boolean))]
+    ...listedShells.map(item => z.const(item.id).description(item.label ?? item.id)),
+    ...[...new Set(listedShells.map(item => item.shell).filter(Boolean))]
       .map(shell => z.const(shell).description(`${shell} · default installation (legacy)`)),
   ]).default('auto').volatile(),
   shellPath: z.string().required(false).volatile(),

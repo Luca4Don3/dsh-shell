@@ -1,7 +1,7 @@
 {
   "name": "dsh-shell",
   "description": "Select the shell for DSH agent commands and persistent terminals",
-  "version": "0.3.14",
+  "version": "0.3.15",
   "license": "MIT",
   "repository": {
     "type": "git",

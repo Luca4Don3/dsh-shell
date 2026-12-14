@@ -207,6 +207,79 @@ export function detectInstalledShells(platform = process.platform, env = process
   return detectPosixShells(env, options)
 }
 
+
+const PATH_PRIORITY = ['/opt/homebrew/', '/usr/local/', '/opt/local/', '/usr/bin/', '/bin/']
+
+function pathRank(path) {
+  const index = PATH_PRIORITY.findIndex(prefix => path.startsWith(prefix))
+  return index < 0 ? PATH_PRIORITY.length : index
+}
+
+/** The leading x.y[.z] of a shell's version banner, or undefined when it prints none. */
+export function parseShellVersion(text) {
+  const match = /(\d+)\.(\d+)(?:\.(\d+))?/.exec(typeof text === 'string' ? text : '')
+  return match === null ? undefined : [Number(match[1]), Number(match[2]), Number(match[3] ?? 0)]
+}
+
+function compareVersions(a, b) {
+  if (a === undefined || b === undefined) return a === b ? 0 : a === undefined ? 1 : -1
+  for (let index = 0; index < 3; index += 1) if (a[index] !== b[index]) return b[index] - a[index]
+  return 0
+}
+
+/**
+ * Order every POSIX family so its preferred installation comes first.
+ *
+ * A second installation of one shell means "use the newer build", not "choose
+ * between two paths": installers such as Homebrew ship ahead of the vendor copy
+ * and carry more features. The preferred one is the highest self-reported
+ * version, then the higher-priority prefix, then the path. Only families with
+ * more than one installation pay for a \`--version\` probe, so a normal host runs
+ * no shell at all. Non-POSIX entries keep their place untouched.
+ */
+export function preferInstallations(installed, run = spawnSync) {
+  const versions = new Map()
+  const versionOf = (path) => {
+    if (!versions.has(path)) {
+      let parsed
+      try {
+        const result = run(path, ['--version'], { timeout: 2000, windowsHide: true })
+        if (!result.error) parsed = parseShellVersion(Buffer.isBuffer(result.stdout) ? result.stdout.toString() : result.stdout)
+      } catch {}
+      versions.set(path, parsed)
+    }
+    return versions.get(path)
+  }
+  const groups = new Map()
+  for (const item of installed) {
+    if (!item.id.startsWith('posix-')) continue
+    groups.set(item.shell, [...(groups.get(item.shell) ?? []), item])
+  }
+  const ranked = new Map()
+  for (const [shell, group] of groups) {
+    if (group.length < 2) continue
+    ranked.set(shell, [...group].sort((a, b) => compareVersions(versionOf(a.path), versionOf(b.path))
+      || pathRank(a.path) - pathRank(b.path)
+      || a.path.localeCompare(b.path)))
+  }
+  return installed.flatMap((item) => {
+    const order = item.id.startsWith('posix-') ? ranked.get(item.shell) : undefined
+    if (order === undefined) return [item]
+    return order[0] === item ? order : []
+  })
+}
+
+/** The rows a chooser lists: one installation per POSIX family, plus every non-POSIX entry. */
+export function listedInstallations(installed) {
+  const seen = new Set()
+  return installed.filter((item) => {
+    if (!item.id.startsWith('posix-')) return true
+    if (seen.has(item.shell)) return false
+    seen.add(item.shell)
+    return true
+  })
+}
+
 export function resolveSelection(config, platform = process.platform, env = process.env, installedShells, report) {
   const requested = config.shell ?? 'auto'
   if (['auto', 'default'].includes(requested) && config.shellPath) throw new Error('dsh-shell: shellPath requires an explicit shell selection')
