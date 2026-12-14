@@ -8,6 +8,9 @@ runInNewContext(readFileSync(new URL('../client.js', import.meta.url), 'utf8'), 
   window: { __ModuleLoader__: { load(value) { bundle = value } } },
 })
 const client = bundle.factory((name) => {
+  // The page takes its save control from the official primitives module; the
+  // stub keeps the surface small and still exercises the fallback-free path.
+  if (name === '@deepseek-ai/dsh-client-ui-primitives') return { Button: 'button' }
   assert.equal(name, 'react')
   return { createElement() {} }
 })

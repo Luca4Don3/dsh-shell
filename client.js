@@ -3,17 +3,26 @@ window.__ModuleLoader__.load({
   factory: (require) => {
     const React = require('react')
     const h = React.createElement
-    const namespace = 'dshShell'
+    // Official atoms only: the save control must look and behave like every
+    // other DSH button. A host without the primitives module falls back to a
+    // native button so the page still renders.
+    let primitives
+    try { primitives = require('@deepseek-ai/dsh-client-ui-primitives') } catch { primitives = undefined }
+    const Button = primitives?.Button ?? 'button'
+    const namespace = 'dsh-shell'
     const entryId = 'dsh-shell'
+    const STYLE_ID = 'dsh-shell-shell-settings-style'
 
     const en = {
       title: 'Shell environment',
+      description: 'Picks the shell that runs agent commands and the persistent terminal. The choice is read at startup.',
       shell: 'Shell',
       distribution: 'WSL distribution',
-      modeAuto: 'Auto preserves dsh-shell startup and environment inheritance behavior.',
-      modeDefault: 'Default uses DSH native Bash / PowerShell, jobs and terminals. No dsh-shell startup scripts or login-shell environment inheritance.',
-      modeManual: 'Manual uses the selected dsh-shell adapter and its startup configuration.',
-      restart: 'Mode changes require restarting DSH and creating a new session. Live switching is not supported.',
+      modeAuto: 'Auto keeps the adapter and environment inheritance dsh-shell is known for.',
+      modeDefault: 'Default runs DSH native Bash / PowerShell with official jobs and terminals; no startup scripts or login-shell inheritance.',
+      modeManual: 'Manual keeps the selected dsh-shell adapter and its startup configuration.',
+      distributionHint: 'WSL requires danger-full-access; confined modes fail explicitly.',
+      restart: 'Switching the shell takes a full DSH restart and a new session; it is never switched live.',
       loading: 'Loading available shells…',
       unavailable: 'Shell settings are unavailable.',
       noChoices: 'The host did not provide shell choices.',
@@ -21,17 +30,19 @@ window.__ModuleLoader__.load({
       save: 'Save',
       saving: 'Saving…',
       saved: 'Saved. Restart DSH and start a new session to use this shell.',
-      reloaded: 'The selection was rejected. Settings have been reloaded; select again and retry.',
+      reloaded: 'The selection was rejected. Settings were reloaded; select again and retry.',
       failed: 'The selection could not be saved. Check the current profile and try again.',
     }
     const zh = {
       title: 'Shell 环境',
+      description: '选择 Agent 命令与持久终端使用的 Shell。选择只在启动时读取。',
       shell: 'Shell',
       distribution: 'WSL 发行版',
-      modeAuto: 'Auto 保留 dsh-shell 原有启动方式和环境继承行为。',
-      modeDefault: 'Default 使用 DSH 原生 Bash / PowerShell、Job 和终端；不加载 dsh-shell 初始化脚本，不通过登录 Shell 采集环境。',
+      modeAuto: 'Auto 保留 dsh-shell 原有适配方式与环境继承行为。',
+      modeDefault: 'Default 使用 DSH 原生 Bash / PowerShell 与官方 Job、终端，不加载初始化脚本，不通过登录 Shell 采集环境。',
       modeManual: '手动选择继续使用对应的 dsh-shell 适配器和 Shell 启动配置。',
-      restart: '切换模式后必须重启 DSH 并新建会话，不支持运行中热切换。',
+      distributionHint: 'WSL 需要 danger-full-access；受限模式会明确失败。',
+      restart: '切换后必须完整重启 DSH 并新建会话，不支持运行中热切换。',
       loading: '正在读取本机可用的 Shell…',
       unavailable: 'Shell 配置暂不可用。',
       noChoices: 'Host 未提供可用的 Shell 选项。',
@@ -41,6 +52,70 @@ window.__ModuleLoader__.load({
       saved: '已保存。重启 DSH 并新建会话后使用所选 Shell。',
       reloaded: '保存未被接受，已重新读取配置。请重新选择后重试。',
       failed: '未能保存选择。请检查当前 profile 后重试。',
+    }
+
+    // Dimensions and colors follow the official settings card
+    // (`SettingsForm` / `fields.module.css` / `ConfigField.module.css`): a 14/500
+    // title, 13 secondary description, a panel on `bg-module-platform` split by
+    // hairlines, and 12 tertiary hints. Native controls do not inherit type, so
+    // the section resets their font to the same CJK stack as the labels.
+    const CSS = `
+.ts-section {
+	--ts-font: "PingFang SC", "MiSans", "MiSans VF", "Microsoft YaHei", "Noto Sans SC", "Source Han Sans SC", system-ui, -apple-system, sans-serif;
+	display: flex;
+	flex-direction: column;
+	font-family: var(--ts-font);
+	-webkit-font-smoothing: antialiased;
+}
+.ts-section button,
+.ts-section select,
+.ts-section input {
+	font-family: inherit;
+	letter-spacing: inherit;
+}
+.ts-title { margin: 0; font-size: 14px; font-weight: 500; line-height: 20px; color: var(--dsw-alias-label-primary); }
+.ts-desc { margin: 8px 0 0; font-size: 13px; line-height: 1.5; color: var(--dsw-alias-label-secondary); }
+.ts-panel {
+	display: flex;
+	flex-direction: column;
+	margin-top: 16px;
+	padding: 0 16px;
+	border-radius: var(--dsw-radius-md);
+	background: var(--dsw-alias-bg-module-platform);
+}
+.ts-field { display: flex; flex-direction: column; gap: 6px; padding: 12px 0; }
+.ts-panel > * + .ts-field { border-top: 0.5px solid var(--dsw-alias-border-l2); }
+.ts-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ts-label { font-size: 13px; font-weight: 500; line-height: 1.5; color: var(--dsw-alias-label-primary); }
+.ts-value { font-size: 12px; line-height: 1.5; color: var(--dsw-alias-label-tertiary); }
+.ts-select {
+	height: 34px;
+	padding: 0 10px;
+	border: 0.5px solid var(--dsw-alias-border-l4);
+	border-radius: var(--dsw-radius-md);
+	background: var(--dsw-alias-bg-layer-3);
+	color: var(--dsw-alias-label-primary);
+	font-size: 13px;
+	line-height: 1.5;
+}
+.ts-select:focus-visible { outline: none; border-color: var(--dsw-alias-state-business-primary); }
+.ts-select:disabled { color: var(--dsw-alias-label-tertiary); cursor: default; }
+.ts-hint { margin: 0; font-size: 12px; line-height: 1.5; color: var(--dsw-alias-label-tertiary); }
+.ts-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+.ts-status { font-size: 12px; line-height: 1.5; }
+.ts-status[data-tone="ok"] { color: var(--dsw-alias-label-secondary); }
+.ts-status[data-tone="error"] { color: var(--dsw-alias-label-error, var(--dsw-alias-state-error-primary)); }
+.ts-status[data-tone="muted"] { color: var(--dsw-alias-label-tertiary); }
+.ts-footnote { margin: 12px 0 0; font-size: 12px; line-height: 1.5; color: var(--dsw-alias-label-tertiary); }
+`
+
+    function ensureStyles() {
+      if (typeof document === 'undefined' || document.getElementById(STYLE_ID) !== null) return () => {}
+      const style = document.createElement('style')
+      style.id = STYLE_ID
+      style.textContent = CSS
+      document.head.appendChild(style)
+      return () => { style.remove() }
     }
 
     function options(schema, field) {
@@ -81,6 +156,7 @@ window.__ModuleLoader__.load({
     function apply(ctx) {
       const t = ctx.locale.bind(namespace)
       ctx.effect(() => ctx.locale.register(namespace, { en, zh }))
+      ctx.effect(ensureStyles)
       const form = ctx.configForms.get(entryId)
       const mirror = ctx.configForms.describe()
       const subscribeForm = (listener) => form.subscribe(listener)
@@ -96,81 +172,103 @@ window.__ModuleLoader__.load({
         const shellOptions = shellItems.map(item => item.value)
         const distributionItems = options(schema, 'wslDistribution')
         const distributions = distributionItems.map(item => item.value)
+        // A null draft follows the Host values, so a rejected save (or another
+        // tab writing the same namespace) shows the reloaded configuration
+        // without an effect that runs after the first paint.
         const [draft, setDraft] = React.useState(null)
         const [saving, setSaving] = React.useState(false)
-        const [message, setMessage] = React.useState('')
+        const [message, setMessage] = React.useState(null)
 
-        React.useEffect(() => {
-          if (draft !== null || state.status !== 'ready' || !shellOptions.length) return
-          setDraft({
-            revision: state.revision,
-            base: state.value,
-            shell: state.value.shell ?? 'auto',
-            wslDistribution: state.value.wslDistribution || distributions[0] || '',
-          })
-        }, [draft, state, shellOptions.length, distributions.length])
+        const header = h('h4', { className: 'ts-title' }, t('title'))
+        if (state.status !== 'ready') {
+          return h('section', { className: 'ts-section' }, header,
+            h('p', { className: 'ts-desc', role: 'status' }, t(state.status === 'loading' ? 'loading' : 'unavailable')))
+        }
+        if (!shellOptions.length) {
+          return h('section', { className: 'ts-section' }, header,
+            h('p', { className: 'ts-desc', role: 'status' }, t('noChoices')))
+        }
 
-        if (state.status !== 'ready') return h('p', { role: 'status' }, t(state.status === 'loading' ? 'loading' : 'unavailable'))
-        if (!shellOptions.length || draft === null) return h('p', { role: 'status' }, t(shellOptions.length ? 'loading' : 'noChoices'))
-
+        const current = draft ?? {
+          revision: state.revision,
+          base: state.value,
+          shell: state.value.shell ?? 'auto',
+          wslDistribution: state.value.wslDistribution || distributions[0] || '',
+        }
         let edits = []
         try {
-          edits = operations(draft.base, draft, shellOptions, distributions)
+          edits = operations(current.base, current, shellOptions, distributions)
         } catch {}
-        const canSave = state.writable && !saving && edits.length > 0 && shellOptions.includes(draft.shell)
-          && (draft.shell !== 'wsl' || distributions.includes(draft.wslDistribution))
-        const fieldStyle = { display: 'grid', gap: 6 }
-        const inputStyle = { width: '100%', padding: '8px 10px', color: 'inherit', background: 'transparent' }
+        const canSave = state.writable && !saving && edits.length > 0 && shellOptions.includes(current.shell)
+          && (current.shell !== 'wsl' || distributions.includes(current.wslDistribution))
+
+        const mode = current.shell === 'auto' ? 'modeAuto' : current.shell === 'default' ? 'modeDefault' : 'modeManual'
 
         const save = async () => {
           if (!canSave) return
           setSaving(true)
-          setMessage('')
+          setMessage(null)
           try {
-            const accepted = await form.mutate(edits, draft.revision)
+            const accepted = await form.mutate(edits, current.revision)
             if (!accepted) {
               setDraft(null)
-              setMessage(t('reloaded'))
+              setMessage({ tone: 'error', text: t('reloaded') })
               return
             }
             setDraft(null)
-            setMessage(t('saved'))
+            setMessage({ tone: 'ok', text: t('saved') })
           } catch {
-            setMessage(t('failed'))
+            setMessage({ tone: 'error', text: t('failed') })
           } finally {
             setSaving(false)
           }
         }
 
-        return h('div', { style: { display: 'grid', gap: 14, maxWidth: 480 } },
-          h('h3', { style: { margin: 0 } }, t('title')),
-          h('label', { style: fieldStyle }, t('shell'), h('select', {
-            value: draft.shell,
-            disabled: saving || !state.writable,
-            style: inputStyle,
-            onChange: (event) => {
-              const shell = event.target.value
-              setDraft({ ...draft, shell,
-                wslDistribution: shell === 'wsl' ? draft.wslDistribution || distributions[0] || '' : '' })
-              setMessage('')
-            },
-          }, shellItems.map(({ value, label }) => h('option', { key: value, value }, label)))),
-          h('p', { style: { margin: 0 } }, t(draft.shell === 'auto' ? 'modeAuto' : draft.shell === 'default' ? 'modeDefault' : 'modeManual')),
-          h('p', { style: { margin: 0 } }, t('restart')),
-          draft.shell === 'wsl' && distributions.length > 0
-            ? h('label', { style: fieldStyle }, t('distribution'), h('select', {
-              value: draft.wslDistribution,
-              disabled: saving || !state.writable,
-              style: inputStyle,
-              onChange: (event) => {
-                setDraft({ ...draft, wslDistribution: event.target.value })
-                setMessage('')
-              },
-            }, distributionItems.map(({ value, label }) => h('option', { key: value, value }, label))))
-            : null,
-          !state.writable ? h('p', { role: 'status' }, t('readOnly')) : null,
-          h('div', null, h('button', { type: 'button', disabled: !canSave, onClick: save }, t(saving ? 'saving' : 'save'))),
-          message ? h('p', { role: 'status' }, message) : null)
+        return h('section', { className: 'ts-section' },
+          header,
+          h('p', { className: 'ts-desc' }, t('description')),
+          h('div', { className: 'ts-panel' },
+            h('div', { className: 'ts-field' },
+              h('div', { className: 'ts-head' },
+                h('label', { className: 'ts-label', htmlFor: 'dsh-shell-shell' }, t('shell'))),
+              h('select', {
+                id: 'dsh-shell-shell',
+                className: 'ts-select',
+                'aria-describedby': 'dsh-shell-shell-hint',
+                value: current.shell,
+                disabled: saving || !state.writable,
+                onChange: (event) => {
+                  const shell = event.target.value
+                  setDraft({ ...current, shell,
+                    wslDistribution: shell === 'wsl' ? current.wslDistribution || distributions[0] || '' : '' })
+                  setMessage(null)
+                },
+              }, shellItems.map(({ value, label }) => h('option', { key: value, value }, label))),
+              h('p', { className: 'ts-hint', id: 'dsh-shell-shell-hint' }, t(mode))),
+            current.shell === 'wsl' && distributions.length > 0 ? h('div', { className: 'ts-field' },
+              h('div', { className: 'ts-head' },
+                h('label', { className: 'ts-label', htmlFor: 'dsh-shell-wsl' }, t('distribution'))),
+              h('select', {
+                id: 'dsh-shell-wsl',
+                className: 'ts-select',
+                'aria-describedby': 'dsh-shell-wsl-hint',
+                value: current.wslDistribution,
+                disabled: saving || !state.writable,
+                onChange: (event) => {
+                  setDraft({ ...current, wslDistribution: event.target.value })
+                  setMessage(null)
+                },
+              }, distributionItems.map(({ value, label }) => h('option', { key: value, value }, label))),
+              h('p', { className: 'ts-hint', id: 'dsh-shell-wsl-hint' }, t('distributionHint'))) : null),
+          h('div', { className: 'ts-actions' },
+            h(Button, { variant: 'primary', disabled: !canSave, onClick: save }, saving ? t('saving') : t('save')),
+            !state.writable ? h('span', { className: 'ts-status', 'data-tone': 'muted' }, t('readOnly')) : null,
+            message === null ? null : h('span', {
+              className: 'ts-status',
+              'data-tone': message.tone,
+              role: message.tone === 'error' ? 'alert' : 'status',
+            }, message.text)),
+          h('p', { className: 'ts-footnote' }, t('restart')))
       }
 
       ctx.effect(() => ctx.configForms.whileServed([entryId], () =>
