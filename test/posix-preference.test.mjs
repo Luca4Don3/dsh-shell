@@ -45,3 +45,11 @@ test('a chooser lists one row per family and leaves other platforms untouched', 
   const listed = listedInstallations([zshBrew, zshSystem, bashSystem, ksh, ...windows])
   assert.deepEqual(listed.map(item => item.id), ['posix-zsh:brew', 'posix-bash:sys', 'posix-ksh:one', 'pwsh7', 'git-bash:abc'])
 })
+
+test('version probing ignores non-zero exits and falls back to stderr when stdout is empty', () => {
+  const run = (path) => (path === bashSystem.path
+    ? { status: 1, stdout: 'error 9.9.9: illegal option --version' }
+    : { status: 0, stdout: '', stderr: 'GNU bash, version 5.2.37(1)-release' })
+  assert.deepEqual(preferInstallations([bashSystem, bashLocal], run).map(item => item.id),
+    ['posix-bash:local', 'posix-bash:sys'])
+})

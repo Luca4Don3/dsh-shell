@@ -2,6 +2,7 @@ import { apply as applyTerminal, BashTerminalBackend, Config as TerminalConfig, 
 import { scrubbedParentEnv } from '@deepseek-ai/dsh-subprocess'
 import { assertBashPolicy, bashRuntimeArgv, isWindowsBash, runtimeEnvironment } from './bash-runtime.mjs'
 import { inheritPosixEnvironment, initializePosixSession, posixShellArgs } from './posix-runtime.mjs'
+import { proxyWith } from './tool-context.mjs'
 
 export const name = 'terminal-selected-shell'
 export const inject = [...new Set([...terminalInject, 'shellSelection', 'shell'])]
@@ -66,22 +67,16 @@ export function apply(ctx, config) {
     return terminal
   }
   // Let DSH resolve dialect defaults and validate bounds before adapting its backend.
-  const terminals = new Proxy(ctx.terminals, { get(target, key) {
-    if (key === 'registerBackend') return original => {
+  const terminals = proxyWith(ctx.terminals, {
+    registerBackend: original => {
       const [shellPath, ...shellArgs] = inheritPosixEnvironment([original.config.shellPath, ...original.config.shellArgs], selection)
       const backend = new SelectedTerminalBackend(ctx, shellPath === original.config.shellPath && shellArgs.every((arg, index) => arg === original.config.shellArgs[index])
         ? original.config : { ...original.config, shellPath, shellArgs }, spawnTerminal)
       backend.selection = selection
       if (initializePosix) backend.createSession = (terminal, config) =>
         initializePosixSession(original.createSession(terminal, config), selection, startupWorkdirs.get(terminal))
-      return target.registerBackend(backend)
-    }
-    const value = Reflect.get(target, key, target)
-    return typeof value === 'function' ? value.bind(target) : value
-  } })
-  return applyTerminal(new Proxy(ctx, { get(target, key) {
-    if (key === 'terminals') return terminals
-    const value = Reflect.get(target, key, target)
-    return typeof value === 'function' ? value.bind(target) : value
-  } }), resolved)
+      return ctx.terminals.registerBackend(backend)
+    },
+  })
+  return applyTerminal(proxyWith(ctx, { terminals }), resolved)
 }

@@ -164,7 +164,7 @@ if (official.skip) {
   const legacyUnavailable = legacy.error || legacy.status !== 0
     ? 'the pinned v0.2 baseline is unavailable (for example in a shallow checkout)' : false
   test('the old and new Config declarations accept Auto/Manual; native Default cannot silently roll back to the old schema',
-    { skip: legacyUnavailable }, () => {
+    { skip: legacyUnavailable }, async () => {
       const schemaExpression = source => {
         const match = source.match(/export const Config = ([\s\S]*?)\n\}\)/)
         assert.ok(match, 'the reviewed Config declaration must be present')
@@ -176,13 +176,11 @@ if (official.skip) {
         { id: 'powershell', label: 'Fixture PowerShell' },
         { id: 'wsl', label: 'Fixture WSL' },
       ]
-      const declaration = source => runInNewContext(schemaExpression(source),
-        // The shipping Config also references the deduplicated list; both names stay
-        // available so an older pinned baseline keeps evaluating in this sandbox.
-        { z, installedShells: inventory, listedShells: inventory, wslDistributions: [], distributionLabel: item => item.name },
+      const oldSchema = runInNewContext(schemaExpression(legacy.stdout),
+        { z, installedShells: inventory, wslDistributions: [], distributionLabel: item => item.name },
         { timeout: 1000 })
-      const oldSchema = declaration(legacy.stdout)
-      const newSchema = declaration(readFileSync(new URL('../index.mjs', import.meta.url), 'utf8'))
+      const { createConfig } = await import('../index.mjs')
+      const newSchema = createConfig(z, inventory, [])
       const validate = (schema, config) => schema['~standard'].validate(structuredClone(config))
       for (const input of [{}, { shell: 'auto' }, { shell: 'bash', shellPath: '/fixture/bash' },
         { shell: 'posix-zsh:fixture', shellPath: '/fixture/zsh' },

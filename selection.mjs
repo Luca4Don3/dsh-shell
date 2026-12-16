@@ -95,6 +95,10 @@ export function detectWsl(wsl, run = spawnSync, report = () => {}) {
   // Metadata commands must not start a distribution before the sandbox policy check.
   const options = { timeout: 3000, windowsHide: true }
   const quiet = run(wsl, ['--list', '--quiet'], options)
+  if (quiet.error?.code === 'ETIMEDOUT') {
+    report(`WSL distribution query failed: ${quiet.error.message}`)
+    return { distributions: [], supportsCd: false }
+  }
   const verbose = run(wsl, ['--list', '--verbose'], options)
   const ok = result => !result.error && result.status === 0
   const names = ok(quiet) ? [...new Set(decodeWslOutput(quiet.stdout).split(/\r?\n/).map(name => name.trim()).filter(Boolean))] : []
@@ -244,7 +248,10 @@ export function preferInstallations(installed, run = spawnSync) {
       let parsed
       try {
         const result = run(path, ['--version'], { timeout: 2000, windowsHide: true })
-        if (!result.error) parsed = parseShellVersion(Buffer.isBuffer(result.stdout) ? result.stdout.toString() : result.stdout)
+        if (!result.error && (result.status === 0 || result.status === undefined)) {
+          const text = value => (Buffer.isBuffer(value) ? value.toString() : value)
+          parsed = parseShellVersion(text(result.stdout)) ?? parseShellVersion(text(result.stderr))
+        }
       } catch {}
       versions.set(path, parsed)
     }

@@ -1,4 +1,5 @@
 import { posixDialect, quotePosixArgument } from './posix-runtime.mjs'
+import { proxyWith } from './tool-context.mjs'
 
 // DSH 0.2.0-rc.1's private frame is checked in full before translation. Keep
 // its markers so the original tool still owns output, deadlines and cleanup.
@@ -84,15 +85,9 @@ export function adaptPersistentCommand(text, shell) {
 }
 
 export function withPersistentTransport(ctx, shell) {
-  const terminals = new Proxy(ctx.terminals, { get(target, key) {
-    if (key === 'startSend') return (owner, id, request) => target.startSend(owner, id,
-      { ...request, text: adaptPersistentCommand(request.text, shell) })
-    const value = Reflect.get(target, key, target)
-    return typeof value === 'function' ? value.bind(target) : value
-  } })
-  return new Proxy(ctx, { get(target, key) {
-    if (key === 'terminals') return terminals
-    const value = Reflect.get(target, key, target)
-    return typeof value === 'function' ? value.bind(target) : value
-  } })
+  const terminals = proxyWith(ctx.terminals, {
+    startSend: (owner, id, request) => ctx.terminals.startSend(owner, id,
+      { ...request, text: adaptPersistentCommand(request.text, shell) }),
+  })
+  return proxyWith(ctx, { terminals })
 }

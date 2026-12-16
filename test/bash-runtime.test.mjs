@@ -129,6 +129,15 @@ test('user prompt hooks observe the previous command exit status', { skip: proce
   assert.match(result.stdout, /user-status:1\n/)
   assert.ok((result.stdout + result.stderr).includes('\x1b]133;D;1\x07'))
 })
+
+test('the generated persistent Bash survives set -u when PROMPT_COMMAND is unset', { skip: process.platform === 'win32' }, () => {
+  const { result } = runControlledBash(true, undefined, 'false\nexit\n', {
+    rc: 'set -u\nunset PROMPT_COMMAND\n',
+  })
+  assert.equal(result.error, undefined)
+  assert.doesNotMatch(result.stderr, /unbound variable/i)
+  assert.ok((result.stdout + result.stderr).includes('\x1b]133;D;1\x07'), JSON.stringify(result.stdout + result.stderr))
+})
 test('DSH-injected prompt markers are replaced once when bashrc has no user prompt hook', { skip: process.platform === 'win32' }, () => {
   const injected = 'printf "\\033]133;D;%s\\007" "$?"; PS1="dsh> "'
   const { result } = runControlledBash(true, undefined, 'false\nexit\n', {

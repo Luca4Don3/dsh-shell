@@ -4,7 +4,7 @@
 
 English | [中文](README.zh-CN.md)
 
-Selects the shell for DSH agent commands and the `minimal` persistent terminal. v0.3.17 supports DSH `0.2.2-rc.1` through `0.2.2-rc.5`, `0.2.3-alpha.2` through `0.2.3-alpha.4`, and `0.3.0-alpha.1` through `0.3.0-rc.2`. The installer checks the exact versions listed in `engines.dsh`.
+Selects the shell for DSH agent commands and the `minimal` persistent terminal. v0.3.18 supports DSH `0.2.2-rc.1` through `0.2.2-rc.5`, `0.2.3-alpha.2` through `0.2.3-alpha.4`, and `0.3.0-alpha.1` through `0.3.0-rc.2`. The installer checks the exact versions listed in `engines.dsh`.
 
 ## Modes
 
@@ -78,6 +78,7 @@ The `github:` spec downloads over HTTPS from codeload.github.com; an npm mirror 
 - v0.3.15 offers one installation per POSIX family. A second installation of the same shell means "use the newer build", so the family keeps the highest self-reported `--version`, then the higher-priority prefix (Homebrew, MacPorts and `/usr/local` ahead of `/usr/bin` and `/bin`), then the first detected path. Only families with duplicates pay for a probe, so a host with one Zsh runs no extra process; other installations stay resolvable by their full installation id or `shellPath`. On this machine Zsh resolves to the Homebrew 5.9.2 build instead of the vendor 5.9.0.
 - v0.3.16 fixes the host test harness only: the sandbox that re-evaluates the shipping `Config` declaration now provides the deduplicated list name, so `npm run test:host` stops failing with a `ReferenceError` on every pinned DSH version. The 0.3.15 runtime itself is unchanged and needs no update.
 - v0.3.17 adds DSH `0.3.0-rc.2`. Its only listed upgrade item (computer use becoming a built-in setting) does not touch a surface this bundle uses, and every package it imports is byte-identical to `0.3.0-rc.1` except for two comment lines. Verified on an isolated pinned tree: the host suite passes 42/43 (the remaining skip is the pinned v0.2 legacy blob) and the differential suite passes 6/6.
+- v0.3.18 hardens runtime and UI edge cases: shares the `set -u`-safe Bash prompt hook between POSIX and Windows/WSL persistent terminals, keeps an unsaved rare shell draft visible when collapsing the settings list, makes `adoptJobKinds` release idempotent, guards `realpathSync` in POSIX environment inheritance, ignores non-zero exits and falls back to `stderr` during shell version probing, short-circuits `detectWsl` on `--quiet` timeout, consolidates Cordis proxy wrapping (`proxyWith`) and `createConfig`, and verifies DSH version range consistency across `package.json` and CI.
 - v0.3.4 acceptance matrix (2026-11-19): the official-tree native suite was run against isolated, version-pinned fixtures (`DSH_OFFICIAL_ROOT` + `DSH_OFFICIAL_VERSION`) of every 0.2.2 release candidate, rc.1 through rc.5. Each release passes 39 of 42 cases; the 2 failures are the sandbox-denial and PTY cases, which cannot allocate `sandbox-exec` or pty devices from inside a nested DSH sandbox and must be re-run from a plain terminal against a complete official tree for final sign-off, and 1 case is the Windows-platform selector skip. No composition, registration or preset-adaptation regression appeared across rc.1–rc.5.
 - Independent custom preset registrations are not auto-adapted. Their official tools may still describe Bash while a manually selected global executor runs another shell; use the opt-in adapters. Runtime preset views show adapted rows in Auto/Manual, while the official config editor persists authored raw configuration.
 - Configuration saves do not live-switch shells. Restart after enabling/disabling/upgrading/downgrading the bundle. DSH rc.2 can keep the GUI running with a failed optional plugin; a failed assembly is reported, but this bundle does not force the entire application to exit. Resolve that error before running commands.
@@ -96,7 +97,7 @@ For rollback, first choose the previous Auto/manual selection, collect or cancel
 
 ## Verification
 
-CI runs the shell regression fixtures on macOS and Windows. The official-host matrix on Linux runs `npm run test:host` against DSH `0.2.2-rc.5`, `0.2.3-alpha.2` through `0.2.3-alpha.4`, `0.3.0-alpha.1` and `0.3.0-rc.1` to verify linked installation, approval names, and assembly. To run the full suite with real process, sandbox and PTY checks, use:
+CI runs the shell regression fixtures on macOS and Windows. The official-host matrix on Linux runs `npm run test:host` against DSH `0.2.2-rc.5`, `0.2.3-alpha.2` through `0.2.3-alpha.4`, `0.3.0-alpha.1`, `0.3.0-rc.1` and `0.3.0-rc.2` to verify linked installation, approval names, and assembly. To run the full suite with real process, sandbox and PTY checks, use:
 
 ```sh
 DSH_OFFICIAL_ROOT=/absolute/path/to/isolated/dsh npm run test:native

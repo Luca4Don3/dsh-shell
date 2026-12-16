@@ -217,9 +217,11 @@ window.__ModuleLoader__.load({
         const [showAll, setShowAll] = React.useState(false)
         const withoutAliases = allShellItems.filter(item => !isFamilyAlias(item.value)
           || item.value === savedShell
+          || item.value === draft?.shell
           || !installedFamilies.has(item.value))
         const shellItems = withoutAliases.filter(item => showAll || isCommonShell(item.value)
-          || item.value === savedShell)
+          || item.value === savedShell
+          || item.value === draft?.shell)
         const hiddenCount = withoutAliases.length - shellItems.length
         const shellOptions = shellItems.map(item => item.value)
         const distributionItems = options(schema, 'wslDistribution')

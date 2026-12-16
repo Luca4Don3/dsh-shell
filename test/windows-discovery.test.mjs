@@ -49,8 +49,14 @@ test('old CLIs retain names with unknown versions and require an explicit select
 
 test('failed metadata queries report diagnostics and malformed rows do not become distributions', () => {
   const warnings = []
-  assert.equal(detectWsl('wsl.exe', () => ({ status: null, error: new Error('ETIMEDOUT') }), warning => warnings.push(warning)).distributions.length, 0)
+  const calls = []
+  const timeoutError = Object.assign(new Error('ETIMEDOUT'), { code: 'ETIMEDOUT' })
+  assert.equal(detectWsl('wsl.exe', (_path, args) => {
+    calls.push(args)
+    return { status: null, error: timeoutError }
+  }, warning => warnings.push(warning)).distributions.length, 0)
   assert.match(warnings[0], /ETIMEDOUT/)
+  assert.equal(calls.length, 1, 'timed out --quiet query must short-circuit without running --verbose')
   const result = detectWsl('wsl.exe', wslRunner({ names: 'Ubuntu\n', verbose: '* WrongName     Running     2\n' }))
   assert.deepEqual(result.distributions, [{ name: 'Ubuntu', version: null, state: null, isDefault: false }])
 })

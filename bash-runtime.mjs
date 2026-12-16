@@ -92,14 +92,33 @@ export function validateBashProbe(selection, result) {
   return { version, os }
 }
 
+export function clearInjectedPromptLines() {
+  return [
+    'if [ "${PROMPT_COMMAND-}" = "${DSH_SHELL_INJECTED_PROMPT-}" ]; then unset PROMPT_COMMAND; fi',
+    'unset DSH_SHELL_INJECTED_PROMPT',
+  ]
+}
+
+export function bashPromptHookLines(reportCompletion = false) {
+  return [
+    // Declare the prompt variables before any hook runs, and reference them with
+    // a default: a user shell may enable `set -u`, where an unset reference
+    // aborts the hook and the prompt never reports completion.
+    ...(reportCompletion ? ['__dsh_pending_end=""'] : []),
+    '__dsh_user_prompt=("${PROMPT_COMMAND[@]:-}")',
+    '__dsh_prompt_status() { return "$1"; }',
+    '__dsh_prompt() { local status=$? hook; '
+      + (reportCompletion ? 'if [ -n "${__dsh_pending_end:-}" ]; then printf "%s%s\\n" "${__dsh_pending_end:-}" "$status"; __dsh_pending_end=""; fi; ' : '')
+      + 'for hook in "${__dsh_user_prompt[@]:-}"; do __dsh_prompt_status "$status"; eval "$hook"; done; printf "\\033]133;D;%s\\007" "$status"; PS1="dsh> "; }',
+    'PROMPT_COMMAND=__dsh_prompt; PS1="dsh> "',
+  ]
+}
+
 export function bashRuntimeArgv(selection, workdir, command, persistent = false) {
   assertWindowsWorkdir(workdir)
   const converter = selection.id === 'wsl' ? 'wslpath' : 'cygpath'
   const startup = [
-    ...(persistent ? [
-      'if [ "${PROMPT_COMMAND-}" = "${DSH_SHELL_INJECTED_PROMPT-}" ]; then unset PROMPT_COMMAND; fi',
-      'unset DSH_SHELL_INJECTED_PROMPT',
-    ] : []),
+    ...(persistent ? clearInjectedPromptLines() : []),
     bashStartup,
     ...(selection.id === 'wsl' ? [
       'IFS=: read -r -a __dsh_windows_paths <<< "${DSH_SHELL_WINDOWS_PATH-}"',
@@ -109,12 +128,7 @@ export function bashRuntimeArgv(selection, workdir, command, persistent = false)
     `__dsh_cwd=$(${converter} -u ${quoteBash(workdir)}) || exit`,
     'cd -- "$__dsh_cwd" || exit',
   ]
-  if (persistent) startup.push(
-    '__dsh_user_prompt=("${PROMPT_COMMAND[@]}")',
-    '__dsh_prompt_status() { return "$1"; }',
-    '__dsh_prompt() { local status=$? hook; for hook in "${__dsh_user_prompt[@]}"; do __dsh_prompt_status "$status"; eval "$hook"; done; printf "\\033]133;D;%s\\007" "$status"; PS1="dsh> "; }',
-    'PROMPT_COMMAND=__dsh_prompt; PS1="dsh> "',
-  )
+  if (persistent) startup.push(...bashPromptHookLines(false))
   // The launcher reads no profiles. Embed the shared startup script because
   // the host plugin path is not necessarily accessible inside WSL.
   const setup = `exec "$BASH" --noprofile --rcfile <(printf '%s\\n' ${quoteBash(startup.join('\n'))}) -i${persistent ? '' : ' -c "$1" dsh-shell'}`

@@ -262,4 +262,34 @@ test('the list starts with common shells and keeps a rare saved shell visible', 
   // The toggle offers the hidden rows instead of dropping them.
   const toggle = find(page({ shell: 'posix-bash:aaa' }), 'button')
   assert.ok(toggle !== undefined)
+
+  // Collapsing back to common shells must keep an unsaved rare draft selectable.
+  let component
+  const states = [
+    { revision: 1, base: { shell: 'posix-bash:aaa' }, shell: 'posix-ksh:bbb', wslDistribution: '' },
+    false,
+    null,
+    false,
+  ]
+  let slot = 0
+  const React = {
+    createElement: (type, props, ...children) => ({ type, props, children }),
+    useSyncExternalStore: (_subscribe, read) => read(),
+    useState: () => [states[slot++], () => {}],
+  }
+  const module = bundle.factory((name) => (name === 'react' ? React : { Button: 'button' }))
+  const state = { status: 'ready', writable: true, revision: 1, value: { shell: 'posix-bash:aaa' } }
+  module.apply({
+    locale: { bind: () => (key) => key, register() {} },
+    configForms: {
+      get: () => ({ subscribe() {}, getSnapshot: () => state }),
+      describe: () => ({ subscribe() {}, getSnapshot: () => ({ view: { namespaces: [{ ns: 'dsh-shell', schema }] } }) }),
+      whileServed: (_entries, register) => register(),
+    },
+    slots: { inject: (_slot, register) => register(), register: (_options, value) => { component = value } },
+    effect: (register) => register(),
+  })
+  const collapsedWithDraft = component()
+  assert.deepEqual(values(collapsedWithDraft), ['auto', 'default', 'posix-bash:aaa', 'posix-ksh:bbb'])
+  assert.equal(find(collapsedWithDraft, 'select').props.value, 'posix-ksh:bbb')
 })

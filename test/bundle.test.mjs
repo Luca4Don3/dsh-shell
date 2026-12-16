@@ -30,3 +30,21 @@ test('the shell module exports the executor its platform needs', () => {
   assert.match(shell, /export default process\.platform === 'win32'\s*\?\s*SelectedWindowsExecutor\s*:\s*SelectedPosixExecutor/)
   assert.match(shell, /export function quoteForBash\(value\)/)
 })
+
+test('DSH version ranges stay consistent across package.json and CI host matrix', () => {
+  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+  const workflow = readFileSync(new URL('../.github/workflows/test.yml', import.meta.url), 'utf8')
+  const dshRange = pkg.engines.dsh
+  const dshPeers = Object.entries(pkg.peerDependencies).filter(([name]) => name === '@deepseek-ai/dsh' || name.startsWith('@deepseek-ai/dsh-'))
+  assert.ok(dshPeers.length > 0)
+  for (const [name, range] of dshPeers) {
+    assert.equal(range, dshRange, `${name} peerDependency drifted from engines.dsh`)
+  }
+  const versions = new Set(dshRange.split('||').map(part => part.trim()))
+  const matrixMatch = workflow.match(/dsh:\s*\[([^\]]+)\]/)
+  assert.ok(matrixMatch, 'CI workflow must declare a host dsh matrix')
+  const matrixVersions = matrixMatch[1].split(',').map(part => part.trim()).filter(Boolean)
+  for (const version of matrixVersions) {
+    assert.ok(versions.has(version), `CI host matrix version ${version} is missing from engines.dsh`)
+  }
+})

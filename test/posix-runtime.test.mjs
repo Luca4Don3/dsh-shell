@@ -439,3 +439,16 @@ test('prompt setup survives a user shell with set -u', () => {
     assert.doesNotMatch(run.stderr, /unbound variable/, `${shell}: ${run.stderr}`)
   }
 })
+
+test('inheritPosixEnvironment tolerates unresolvable paths without throwing', () => {
+  const argv = ['/nonexistent/target/zsh', '-l', '-i']
+  const selection = {
+    id: 'posix-zsh:fixture',
+    shell: 'zsh',
+    path: '/nonexistent/target/zsh',
+    environmentShell: { shell: 'zsh', path: '/nonexistent/login/zsh' },
+  }
+  const wrapped = inheritPosixEnvironment(argv, selection)
+  assert.equal(wrapped[0], '/nonexistent/login/zsh')
+  assert.ok(wrapped.at(-1).includes('/nonexistent/target/zsh'))
+})

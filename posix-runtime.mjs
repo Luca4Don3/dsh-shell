@@ -2,7 +2,7 @@ import { isAbsolute } from 'node:path'
 import { realpathSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
-import { quoteBash } from './bash-runtime.mjs'
+import { bashPromptHookLines, clearInjectedPromptLines, quoteBash } from './bash-runtime.mjs'
 
 const bashStartup = fileURLToPath(new URL('./bash-startup.bash', import.meta.url))
 
@@ -39,27 +39,23 @@ function quotePosixInput(value) {
 }
 
 function bashPromptSetup(reportCompletion = false) {
-  return [
-    // Declare the prompt variables before any hook runs, and reference them with
-    // a default: a user shell may enable `set -u`, where an unset reference
-    // aborts the hook and the prompt never reports completion.
-    '__dsh_pending_end=""',
-    'if [ "${PROMPT_COMMAND-}" = "${DSH_SHELL_INJECTED_PROMPT-}" ]; then unset PROMPT_COMMAND; fi',
-    'unset DSH_SHELL_INJECTED_PROMPT',
-    '__dsh_user_prompt=("${PROMPT_COMMAND[@]:-}")',
-    '__dsh_prompt_status() { return "$1"; }',
-    '__dsh_prompt() { local status=$? hook; '
-      + (reportCompletion ? 'if [ -n "${__dsh_pending_end:-}" ]; then printf "%s%s\\n" "${__dsh_pending_end:-}" "$status"; __dsh_pending_end=""; fi; ' : '')
-      + 'for hook in "${__dsh_user_prompt[@]:-}"; do __dsh_prompt_status "$status"; eval "$hook"; done; printf "\\033]133;D;%s\\007" "$status"; PS1="dsh> "; }',
-    'PROMPT_COMMAND=__dsh_prompt; PS1="dsh> "',
-  ]
+  return [...clearInjectedPromptLines(), ...bashPromptHookLines(reportCompletion)]
+}
+
+function sameRealPath(a, b) {
+  if (a === b) return true
+  try {
+    return realpathSync(a) === realpathSync(b)
+  } catch {
+    return false
+  }
 }
 
 export function inheritPosixEnvironment(argv, selection, workdir) {
   const original = selection.environmentShell
   // The target reads its own startup files once when it is already the user's shell.
   if (!original || selection.id !== 'auto' && original.shell === selection.shell
-    && (original.path === argv[0] || realpathSync(original.path) === realpathSync(argv[0]))) return argv
+    && sameRealPath(original.path, argv[0])) return argv
   const command = `exec ${argv.map(value => quotePosixArgument(value, original.shell)).join(' ')}`
   return [original.path, ...posixShellArgs(original, command, workdir)]
 }

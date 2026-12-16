@@ -18,17 +18,21 @@ function distributionLabel(item) {
   return `${item.name} · WSL ${item.version ?? '?'}${unverified}${item.isDefault ? ' ★' : ''}${item.state ? ` · ${item.state}` : ''}`
 }
 
-export const Config = z.object({
-  shell: z.union(['auto', z.const('default').description('Default · DSH native passthrough'),
-    ...listedShells.map(item => z.const(item.id).description(item.label ?? item.id)),
-    ...[...new Set(listedShells.map(item => item.shell).filter(Boolean))]
-      .map(shell => z.const(shell).description(`${shell} · default installation (legacy)`)),
-  ]).default('auto').volatile(),
-  shellPath: z.string().required(false).volatile(),
-  wslDistribution: (wslDistributions.length
-    ? z.union(wslDistributions.map(item => z.const(item.name).description(distributionLabel(item))))
-    : z.string()).required(false).volatile(),
-})
+export function createConfig(schema, shells = listedShells, distributions = wslDistributions) {
+  return schema.object({
+    shell: schema.union(['auto', schema.const('default').description('Default · DSH native passthrough'),
+      ...shells.map(item => schema.const(item.id).description(item.label ?? item.id)),
+      ...[...new Set(shells.map(item => item.shell).filter(Boolean))]
+        .map(shell => schema.const(shell).description(`${shell} · default installation (legacy)`)),
+    ]).default('auto').volatile(),
+    shellPath: schema.string().required(false).volatile(),
+    wslDistribution: (distributions.length
+      ? schema.union(distributions.map(item => schema.const(item.name).description(distributionLabel(item))))
+      : schema.string()).required(false).volatile(),
+  })
+}
+
+export const Config = createConfig(z)
 
 function current(value) {
   return typeof value?.get === 'function' ? value.get() : value

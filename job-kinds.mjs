@@ -21,9 +21,16 @@ const adoptedJobKinds = Symbol('dsh-shell.adoptedJobKinds')
  */
 export function adoptJobKinds(jobs, shell) {
   const adopted = jobs[adoptedJobKinds]
+  let released = false
+  const release = () => {
+    if (released) return
+    released = true
+    const current = jobs[adoptedJobKinds]
+    if (current && --current.refs === 0) restoreJobKinds(jobs)
+  }
   if (adopted) {
     adopted.refs += 1
-    return () => { if (--adopted.refs === 0) restoreJobKinds(jobs) }
+    return release
   }
   const original = jobs.start
   if (typeof original !== 'function') return () => {}
@@ -31,7 +38,7 @@ export function adoptJobKinds(jobs, shell) {
     return original.call(this, spec?.kind === BASH_JOB_KIND ? { ...spec, kind: shell } : spec)
   }
   jobs[adoptedJobKinds] = { refs: 1, original }
-  return () => { if (--jobs[adoptedJobKinds].refs === 0) restoreJobKinds(jobs) }
+  return release
 }
 
 function restoreJobKinds(jobs) {

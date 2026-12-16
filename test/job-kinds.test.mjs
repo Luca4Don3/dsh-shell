@@ -49,3 +49,17 @@ test('a registry without a start method is a no-op adoption', () => {
   assert.equal(jobs.start, undefined)
   release()
 })
+
+test('repeated release calls are idempotent and do not drop sibling adopters', () => {
+  const jobs = mockJobs()
+  const before = jobs.start
+  const releaseFirst = adoptJobKinds(jobs, 'zsh')
+  const releaseSecond = adoptJobKinds(jobs, 'zsh')
+  releaseFirst()
+  releaseFirst()
+  jobs.start({ kind: 'bash' })
+  assert.equal(jobs.started.at(-1).kind, 'zsh', 'duplicate release must not release the second adopter')
+  releaseSecond()
+  releaseSecond()
+  assert.equal(jobs.start, before)
+})
