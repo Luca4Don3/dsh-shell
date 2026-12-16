@@ -165,6 +165,11 @@ test('Git Bash uses its installation architecture and explicit MSYSTEM still win
   assert.equal(runtimeEnvironment({ ...git, msystem: 'CLANGARM64' }).MSYSTEM, 'CLANGARM64')
   assert.equal(runtimeEnvironment({ ...git, msystem: 'MINGW64' }, { MSYSTEM: 'CUSTOM' }).MSYSTEM, 'CUSTOM')
   assert.equal(runtimeEnvironment(git).MSYSTEM, undefined)
+  const lower = runtimeEnvironment({ ...git, msystem: 'MINGW64' }, { msystem: 'CUSTOM', chere_invoking: '0' })
+  assert.equal(lower.msystem, 'CUSTOM')
+  assert.equal(lower.MSYSTEM, undefined)
+  assert.equal(lower.chere_invoking, undefined)
+  assert.equal(lower.CHERE_INVOKING, '1')
 })
 
 test('WSL startup merges already converted Windows PATH after bashrc without replacing HOME', { skip: process.platform === 'win32' }, () => {

@@ -293,3 +293,43 @@ test('the list starts with common shells and keeps a rare saved shell visible', 
   assert.deepEqual(values(collapsedWithDraft), ['auto', 'default', 'posix-bash:aaa', 'posix-ksh:bbb'])
   assert.equal(find(collapsedWithDraft, 'select').props.value, 'posix-ksh:bbb')
 })
+
+test('a removed saved WSL distribution falls back to the first available choice so saving is not deadlocked', () => {
+  const schema = { uid: 1, refs: {
+    1: { type: 'object', dict: { shell: 2, wslDistribution: 5 } },
+    2: { type: 'union', list: [3, 4] },
+    3: { type: 'const', value: 'auto' },
+    4: { type: 'const', value: 'wsl' },
+    5: { type: 'union', list: [6] },
+    6: { type: 'const', value: 'Debian', meta: { description: 'Debian · WSL 2' } },
+  } }
+  let component
+  const React = {
+    createElement: (type, props, ...children) => ({ type, props, children }),
+    useSyncExternalStore: (_subscribe, read) => read(),
+    useState: (initial) => [initial, () => {}],
+  }
+  const module = bundle.factory((name) => (name === 'react' ? React : { Button: 'button' }))
+  const state = { status: 'ready', writable: true, revision: 1, value: { shell: 'wsl', wslDistribution: 'RemovedDistro' } }
+  module.apply({
+    locale: { bind: () => (key) => key, register() {} },
+    configForms: {
+      get: () => ({ subscribe() {}, getSnapshot: () => state }),
+      describe: () => ({ subscribe() {}, getSnapshot: () => ({ view: { namespaces: [{ ns: 'dsh-shell', schema }] } }) }),
+      whileServed: (_entries, register) => register(),
+    },
+    slots: { inject: (_slot, register) => register(), register: (_options, value) => { component = value } },
+    effect: (register) => register(),
+  })
+  const tree = component()
+  const findAll = (node, pred, out = []) => {
+    if (!node || typeof node !== 'object') return out
+    if (pred(node)) out.push(node)
+    for (const child of node.children?.flat(Infinity) ?? []) findAll(child, pred, out)
+    return out
+  }
+  const wslSelect = findAll(tree, n => n.type === 'select' && n.props?.id === 'dsh-shell-wsl')[0]
+  assert.equal(wslSelect.props.value, 'Debian')
+  const saveButton = findAll(tree, n => n.type === 'button' && n.props?.variant === 'primary')[0]
+  assert.equal(saveButton.props.disabled, false)
+})

@@ -29,7 +29,13 @@ export function apply(ctx, config) {
   const toolContext = withToolRegistration(ctx, definition => adaptPosixTool(definition, selection), {
     officialName: 'bash', registeredName: selection.shell,
   })
-  const dispose = BashTool.apply(toolContext, config)
+  let dispose
+  try {
+    dispose = BashTool.apply(toolContext, config)
+  } catch (error) {
+    fiber?.dispose?.()
+    throw error
+  }
   return () => {
     if (typeof dispose === 'function') dispose()
     fiber?.dispose?.()

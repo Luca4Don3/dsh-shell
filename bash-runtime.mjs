@@ -26,10 +26,20 @@ export function assertBashPolicy(selection, policy) {
 }
 
 export function runtimeEnvironment(selection, env = {}, hostEnv = {}) {
-  if (selection.id !== 'wsl') return {
-    ...(selection.runtime === 'git-bash' && selection.msystem ? { MSYSTEM: selection.msystem } : {}),
-    ...env,
-    CHERE_INVOKING: '1',
+  if (selection.id !== 'wsl') {
+    const merged = {}
+    let hasMsystem = false
+    for (const [key, value] of Object.entries(env)) {
+      const upper = key.toUpperCase()
+      if (upper === 'CHERE_INVOKING') continue
+      if (upper === 'MSYSTEM') hasMsystem = true
+      merged[key] = value
+    }
+    return {
+      ...(selection.runtime === 'git-bash' && selection.msystem && !hasMsystem ? { MSYSTEM: selection.msystem } : {}),
+      ...merged,
+      CHERE_INVOKING: '1',
+    }
   }
   // Windows keys are case-insensitive. Explicit DSH/task values win over the
   // canonical scrubbed parent; never copy process.env past DSH's env filter.

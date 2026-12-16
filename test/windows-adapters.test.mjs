@@ -378,6 +378,16 @@ test('POSIX tool guidance uses the selected syntax without replacing lifecycle c
   ctx.shellSelection.selected = { id: 'fish', shell: 'fish' }
   posixTool.apply(ctx, {})
   assert.match(registered[1].description, /fish syntax/)
+
+  let disposed = false
+  const failingCtx = {
+    tools: { register() { throw new Error('register failed') } },
+    get() {},
+    inject() { return { dispose() { disposed = true } } },
+    shellSelection: { selected: { id: 'fish', shell: 'fish' } },
+  }
+  assert.throws(() => posixTool.apply(failingCtx, {}), /register failed/)
+  assert.equal(disposed, true)
 })
 
 test('POSIX terminal sessions receive isolated cwd setup after original-shell environment loading', async () => {

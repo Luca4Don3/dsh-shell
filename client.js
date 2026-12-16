@@ -241,7 +241,9 @@ window.__ModuleLoader__.load({
           revision: state.revision,
           base: state.value,
           shell: state.value.shell ?? 'auto',
-          wslDistribution: state.value.wslDistribution || distributions[0] || '',
+          wslDistribution: distributions.includes(state.value.wslDistribution)
+            ? state.value.wslDistribution
+            : distributions[0] || '',
         }
         let edits = []
         try {
@@ -287,8 +289,10 @@ window.__ModuleLoader__.load({
                 disabled: saving || !state.writable,
                 onChange: (event) => {
                   const shell = event.target.value
+                  const nextDistribution = distributions.includes(current.wslDistribution)
+                    ? current.wslDistribution : distributions[0] || ''
                   setDraft({ ...current, shell,
-                    wslDistribution: shell === 'wsl' ? current.wslDistribution || distributions[0] || '' : '' })
+                    wslDistribution: shell === 'wsl' ? nextDistribution : '' })
                   setMessage(null)
                 },
               }, shellItems.map(({ value, label }) => h('option', { key: value, value },

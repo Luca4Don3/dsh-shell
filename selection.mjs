@@ -303,7 +303,7 @@ export function resolveSelection(config, platform = process.platform, env = proc
   if (id === 'native-pwsh') return { id: 'auto', dialect: 'pwsh' }
   if (requested === 'auto') return { id: 'auto', dialect: 'bash', shell: 'bash', environmentShell: environmentShell(env, report) }
   if (posixShells.includes(id) || id.startsWith('posix-')) {
-    const inventory = installedShells ?? detectInstalledShells(platform, env)
+    const inventory = installedShells ?? preferInstallations(detectInstalledShells(platform, env))
     const found = inventory.find(item => item.id === id)
       ?? (posixShells.includes(id) ? inventory.find(item => item.shell === id) : undefined)
     const shell = found?.shell ?? (posixShells.includes(id) ? id : undefined)
