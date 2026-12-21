@@ -488,7 +488,7 @@ if (official.skip) {
     assert.equal(hooks(), activeHooks - 1)
     await harness.indexEntry.update({ disabled: false, config: { shell: 'auto' } })
     await harness.ctx.loader.await()
-    await assert.rejects(harness.indexEntry.fiber.await(), /requires restarting DSH.*live switching is not supported/)
+    await assert.rejects(harness.indexEntry.fiber.await(), /requires restarting DSH.*use the live selector/)
     assert.equal(harness.ctx.get('shellSelection'), undefined)
     assert.equal(harness.sections.length, 0)
     assert.equal(hooks(), activeHooks - 1)
@@ -519,7 +519,7 @@ if (official.skip) {
     harness.ctx.loader.builtins['test-index'] = Replacement
     await harness.indexEntry.init()
     await harness.ctx.loader.await()
-    await assert.rejects(harness.indexEntry.fiber.await(), /requires restarting DSH.*live switching is not supported/)
+    await assert.rejects(harness.indexEntry.fiber.await(), /requires restarting DSH.*use the live selector/)
     assert.equal(harness.ctx.get('shellSelection'), undefined)
     assert.equal(harness.sections.length, 0)
     assert.deepEqual(harness.indexEntry.options.config, { shell: 'auto' })

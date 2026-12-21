@@ -21,8 +21,17 @@ window.__ModuleLoader__.load({
       modeAuto: 'Auto keeps the adapter and environment inheritance dsh-shell is known for.',
       modeDefault: 'Default runs DSH native Bash / PowerShell with official jobs and terminals; no startup scripts or login-shell inheritance.',
       modeManual: 'Manual keeps the selected dsh-shell adapter and its startup configuration.',
+      modeLive: 'Live keeps the bash tool name and switches the one-shot shell at runtime; persistent terminals keep the startup shell.',
+      liveShell: 'Live shell',
+      liveHint: 'Applies to the next one-shot command. Persistent terminals keep the shell selected at startup.',
+      liveApply: 'Apply live',
+      liveSaving: 'Applying…',
+      liveSaved: 'Live shell updated for subsequent commands.',
+      liveFailed: 'The live shell could not be changed.',
+      liveUnavailable: 'Live switching is unavailable in this runtime.',
       distributionHint: 'WSL requires danger-full-access; confined modes fail explicitly.',
       restart: 'Switching the shell takes a full DSH restart and a new session; it is never switched live.',
+      liveRestartNote: 'Selecting Live the first time requires a full DSH restart; the live picker then applies without one. Persistent terminals keep the startup shell.',
       loading: 'Loading available shells…',
       unavailable: 'Shell settings are unavailable.',
       noChoices: 'The host did not provide shell choices.',
@@ -44,8 +53,17 @@ window.__ModuleLoader__.load({
       modeAuto: 'Auto 保留 dsh-shell 原有适配方式与环境继承行为。',
       modeDefault: 'Default 使用 DSH 原生 Bash / PowerShell 与官方 Job、终端，不加载初始化脚本，不通过登录 Shell 采集环境。',
       modeManual: '手动选择继续使用对应的 dsh-shell 适配器和 Shell 启动配置。',
+      modeLive: 'Live 保持 bash 工具名，在运行时切换一次性命令使用的 Shell；持久终端保持启动时的 Shell。',
+      liveShell: '当前 Shell',
+      liveHint: '作用于下一条一次性命令；持久终端保持启动时选择的 Shell。',
+      liveApply: '热切换',
+      liveSaving: '切换中…',
+      liveSaved: '后续命令已使用新的 Shell。',
+      liveFailed: '无法切换当前 Shell。',
+      liveUnavailable: '当前运行时不可用热切换。',
       distributionHint: 'WSL 需要 danger-full-access；受限模式会明确失败。',
       restart: '切换后必须完整重启 DSH 并新建会话，不支持运行中热切换。',
+      liveRestartNote: '首次选择 Live 需要完整重启 DSH；之后可用热切换选择器切换，无需重启。持久终端保持启动时的 Shell。',
       loading: '正在读取本机可用的 Shell…',
       unavailable: 'Shell 配置暂不可用。',
       noChoices: 'Host 未提供可用的 Shell 选项。',
@@ -109,6 +127,7 @@ window.__ModuleLoader__.load({
 .ts-hint { margin: 0; font-size: 12px; line-height: 1.5; color: var(--dsw-alias-label-tertiary); }
 .ts-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
 .ts-status { font-size: 12px; line-height: 1.5; }
+.ts-live-actions { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
 .ts-status[data-tone="ok"] { color: var(--dsw-alias-label-secondary); }
 .ts-status[data-tone="error"] { color: var(--dsw-alias-label-error, var(--dsw-alias-state-error-primary)); }
 .ts-status[data-tone="muted"] { color: var(--dsw-alias-label-tertiary); }
@@ -146,7 +165,7 @@ window.__ModuleLoader__.load({
     // profile that saved one still loads, but they only name "the first
     // installation" of a family the list already shows by path. Hide them
     // unless the saved value is one of them, which keeps that row visible.
-    const MODE_VALUES = new Set(['auto', 'default', 'wsl', 'pwsh7', 'powershell'])
+    const MODE_VALUES = new Set(['auto', 'default', 'live', 'wsl', 'pwsh7', 'powershell'])
     function isFamilyAlias(value) {
       return typeof value === 'string' && !value.includes(':') && !MODE_VALUES.has(value)
     }
@@ -166,7 +185,7 @@ window.__ModuleLoader__.load({
     // Start from the shells people actually pick; the rest stay one toggle away
     // and always appear when they are the saved value.
     const COMMON_FAMILIES = new Set(['bash', 'zsh', 'fish'])
-    const COMMON_IDS = new Set(['auto', 'default', 'pwsh7', 'powershell', 'wsl'])
+    const COMMON_IDS = new Set(['auto', 'default', 'live', 'pwsh7', 'powershell', 'wsl'])
     function isCommonShell(value) {
       if (COMMON_IDS.has(value)) return true
       const family = isFamilyAlias(value) ? value : familyOf(value)
@@ -180,7 +199,8 @@ window.__ModuleLoader__.load({
       }
       const next = {
         shell: draft.shell,
-        shellPath: draft.shell !== 'default' && draft.shell === base.shell ? base.shellPath ?? null : null,
+        shellPath: draft.shell !== 'default' && draft.shell !== 'live' && draft.shell === base.shell
+          ? base.shellPath ?? null : null,
         wslDistribution: draft.shell === 'wsl' ? draft.wslDistribution : null,
       }
       return Object.entries(next).flatMap(([field, value]) =>
@@ -215,6 +235,35 @@ window.__ModuleLoader__.load({
         const [saving, setSaving] = React.useState(false)
         const [message, setMessage] = React.useState(null)
         const [showAll, setShowAll] = React.useState(false)
+        const [live, setLive] = React.useState({ status: 'idle', shells: [], current: null })
+        const [liveChoice, setLiveChoice] = React.useState('')
+        const [liveBusy, setLiveBusy] = React.useState(false)
+        React.useEffect(() => {
+          if (savedShell !== 'live') {
+            setLive({ status: 'idle', shells: [], current: null })
+            return undefined
+          }
+          let cancelled = false
+          setLive(previous => ({ ...previous, status: 'loading' }))
+          fetch('/api/dsh-shell/live/state', {
+            credentials: 'same-origin',
+            headers: { accept: 'application/json' },
+          })
+            .then(async response => {
+              const data = await response.json()
+              if (!response.ok) throw new Error(data.error ?? 'request failed')
+              return data
+            })
+            .then(data => {
+              if (cancelled) return
+              setLive({ status: 'ready', shells: data.shells ?? [], current: data.current ?? null })
+              setLiveChoice(data.current?.id ?? data.shells?.[0]?.id ?? '')
+            })
+            .catch(() => {
+              if (!cancelled) setLive({ status: 'error', shells: [], current: null })
+            })
+          return () => { cancelled = true }
+        }, [savedShell])
         const withoutAliases = allShellItems.filter(item => !isFamilyAlias(item.value)
           || item.value === savedShell
           || item.value === draft?.shell
@@ -252,7 +301,8 @@ window.__ModuleLoader__.load({
         const canSave = state.writable && !saving && edits.length > 0 && shellOptions.includes(current.shell)
           && (current.shell !== 'wsl' || distributions.includes(current.wslDistribution))
 
-        const mode = current.shell === 'auto' ? 'modeAuto' : current.shell === 'default' ? 'modeDefault' : 'modeManual'
+        const mode = current.shell === 'auto' ? 'modeAuto' : current.shell === 'default' ? 'modeDefault'
+          : current.shell === 'live' ? 'modeLive' : 'modeManual'
 
         const save = async () => {
           if (!canSave) return
@@ -271,6 +321,29 @@ window.__ModuleLoader__.load({
             setMessage({ tone: 'error', text: t('failed') })
           } finally {
             setSaving(false)
+          }
+        }
+
+        const applyLive = async () => {
+          if (!liveChoice || liveBusy || saving) return
+          setLiveBusy(true)
+          setMessage(null)
+          try {
+            const response = await fetch('/api/dsh-shell/live/select', {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ shell: liveChoice }),
+            })
+            const data = await response.json()
+            if (!response.ok) throw new Error(data.error ?? 'request failed')
+            setLive({ status: 'ready', shells: data.shells ?? live.shells, current: data.current ?? null })
+            setLiveChoice(data.current?.id ?? liveChoice)
+            setMessage({ tone: 'ok', text: t('liveSaved') })
+          } catch {
+            setMessage({ tone: 'error', text: t('liveFailed') })
+          } finally {
+            setLiveBusy(false)
           }
         }
 
@@ -313,6 +386,22 @@ window.__ModuleLoader__.load({
                 },
               }, distributionItems.map(({ value, label }) => h('option', { key: value, value }, label))),
               h('p', { className: 'ts-hint', id: 'dsh-shell-wsl-hint' }, t('distributionHint'))) : null),
+            savedShell === 'live' ? h('div', { className: 'ts-field' },
+              h('div', { className: 'ts-head' },
+                h('span', { className: 'ts-label' }, t('liveShell')),
+                h('span', { className: 'ts-value' }, live.status === 'ready'
+                  ? live.current?.label ?? live.current?.shell ?? '' : '')),
+              h('select', {
+                className: 'ts-select',
+                'aria-label': t('liveShell'),
+                value: liveChoice,
+                disabled: saving || liveBusy || live.status !== 'ready',
+                onChange: (event) => setLiveChoice(event.target.value),
+              }, (live.shells ?? []).map(item => h('option', { key: item.id, value: item.id }, item.label))),
+              h('p', { className: 'ts-hint' }, live.status === 'error' ? t('liveUnavailable') : t('liveHint')),
+              live.status === 'ready' ? h('div', { className: 'ts-live-actions' },
+                h(Button, { variant: 'ghost', size: 'sm', disabled: saving || liveBusy || !liveChoice, onClick: applyLive },
+                  liveBusy ? t('liveSaving') : t('liveApply'))) : null) : null,
           h('div', { className: 'ts-actions' },
             h(Button, { variant: 'primary', disabled: !canSave, onClick: save }, saving ? t('saving') : t('save')),
             hiddenCount > 0 || showAll
@@ -325,7 +414,7 @@ window.__ModuleLoader__.load({
               'data-tone': message.tone,
               role: message.tone === 'error' ? 'alert' : 'status',
             }, message.text)),
-          h('p', { className: 'ts-footnote' }, t('restart')))
+          h('p', { className: 'ts-footnote' }, t(savedShell === 'live' ? 'liveRestartNote' : 'restart')))
       }
 
       ctx.effect(() => ctx.configForms.whileServed([entryId], () =>

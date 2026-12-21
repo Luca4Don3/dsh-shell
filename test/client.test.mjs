@@ -125,6 +125,7 @@ test('a rejected save reloads the latest configuration so a fresh selection can 
   const React = {
     createElement: (type, props, ...children) => ({ type, props, children }),
     useSyncExternalStore: (_subscribe, read) => read(),
+    useEffect: () => {},
     useState(initial) {
       const index = cursor++
       if (!(index in slots)) slots[index] = initial
@@ -193,6 +194,7 @@ test('the shell list hides family aliases and keeps a saved alias visible', () =
     const React = {
       createElement: (type, props, ...children) => ({ type, props, children }),
       useSyncExternalStore: (_subscribe, read) => read(),
+      useEffect: () => {},
       useState: (initial) => [initial, () => {}],
     }
     const module = bundle.factory((name) => (name === 'react' ? React : { Button: 'button' }))
@@ -236,6 +238,7 @@ test('the list starts with common shells and keeps a rare saved shell visible', 
     const React = {
       createElement: (type, props, ...children) => ({ type, props, children }),
       useSyncExternalStore: (_subscribe, read) => read(),
+      useEffect: () => {},
       useState: (initial) => [initial, () => {}],
     }
     const module = bundle.factory((name) => (name === 'react' ? React : { Button: 'button' }))
@@ -275,6 +278,7 @@ test('the list starts with common shells and keeps a rare saved shell visible', 
   const React = {
     createElement: (type, props, ...children) => ({ type, props, children }),
     useSyncExternalStore: (_subscribe, read) => read(),
+    useEffect: () => {},
     useState: () => [states[slot++], () => {}],
   }
   const module = bundle.factory((name) => (name === 'react' ? React : { Button: 'button' }))
@@ -307,6 +311,7 @@ test('a removed saved WSL distribution falls back to the first available choice 
   const React = {
     createElement: (type, props, ...children) => ({ type, props, children }),
     useSyncExternalStore: (_subscribe, read) => read(),
+    useEffect: () => {},
     useState: (initial) => [initial, () => {}],
   }
   const module = bundle.factory((name) => (name === 'react' ? React : { Button: 'button' }))

@@ -16,14 +16,17 @@ export class SelectedPosixExecutor extends SandboxBashExecutor {
     }
     super(ctx, config)
     this.selection = ctx.shellSelection.selected
+    this.selectionService = ctx.shellSelection
   }
 
   async execute(spec) {
-    const { shell, path } = this.selection
-    if (shell === 'bash' && this.selection.id === 'auto' && !this.selection.environmentShell) return super.execute(spec)
-    const target = this.selection.id === 'auto' ? ['bash', '-c', spec.command]
-      : [path, ...posixShellArgs(this.selection, spec.command, spec.workdir)]
-    const argv = inheritPosixEnvironment(target, this.selection, spec.workdir)
+    const selection = typeof this.selectionService?.current === 'function'
+      ? this.selectionService.current() : this.selection
+    const { shell, path } = selection
+    if (shell === 'bash' && selection.id === 'auto' && !selection.environmentShell) return super.execute(spec)
+    const target = selection.id === 'auto' ? ['bash', '-c', spec.command]
+      : [path, ...posixShellArgs(selection, spec.command, spec.workdir)]
+    const argv = inheritPosixEnvironment(target, selection, spec.workdir)
     return super.execute({ ...spec, command: `exec ${argv.map(quoteForBash).join(' ')}` })
   }
 }
