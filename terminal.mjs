@@ -10,7 +10,7 @@ export const Config = TerminalConfig
 
 class SelectedTerminalBackend extends BashTerminalBackend {
   async spawn(spec) {
-    if (this.live && this.selectionService !== undefined) {
+    if (this.live && this.selectionService?.liveSelection !== undefined) {
       const current = this.selectionService.current()
       if (current !== undefined && !isWindowsBash(current)) {
         this.selection = current

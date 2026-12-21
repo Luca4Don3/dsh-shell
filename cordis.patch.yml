@@ -16,6 +16,11 @@
       # defaults (bash 60s, pwsh 120s). A hard-coded 60s would halve the
       # Windows one-shot default. Set it only to override both platforms.
       name: dsh-shell/assembly
+      disabled: !!js "ctx.get('shellSelection')?.selected?.id !== 'default'"
+      config: {}
+    - id: shell-executor
+      name: dsh-shell/shell
+      disabled: !!js "ctx.get('shellSelection')?.selected?.id === 'default'"
       config: {}
 
 # Preserve authored presets (including user modifications). The selection plugin

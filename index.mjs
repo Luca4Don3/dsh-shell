@@ -20,10 +20,8 @@ function distributionLabel(item) {
 }
 
 export function createConfig(schema, shells = listedShells, distributions = wslDistributions) {
-  const liveSupported = process.platform !== 'win32' && shells.some(item => item.shell === 'bash')
   return schema.object({
     shell: schema.union(['auto', schema.const('default').description('Default · DSH native passthrough'),
-      ...(liveSupported ? [schema.const('live').description('Live · switch POSIX shells without restart')] : []),
       ...shells.map(item => schema.const(item.id).description(item.label ?? item.id)),
       ...[...new Set(shells.map(item => item.shell).filter(Boolean))]
         .map(shell => schema.const(shell).description(`${shell} · default installation (legacy)`)),
@@ -51,9 +49,9 @@ class ShellSelection extends Service {
       shellPath: current(config.shellPath) ?? undefined,
       wslDistribution: current(config.wslDistribution) ?? undefined,
     }
-    const live = input.shell === 'live'
-    if (live && process.platform === 'win32') throw new Error('dsh-shell: live switching is available on POSIX hosts only')
-    if (live && input.shellPath) throw new Error('dsh-shell: shellPath cannot be combined with live switching')
+    // Auto is the live entry: it keeps the DSH-default bootstrap and lets the
+    // one-shot tool and new terminals follow a runtime POSIX shell choice.
+    const live = input.shell === 'auto'
     const signature = JSON.stringify(input)
     // Cordis 4.2 exposes the root through a symbol. Cordis 4.1 uses ctx.root.
     const root = Context.root === undefined ? ctx.root : ctx[Context.root]
@@ -63,8 +61,7 @@ class ShellSelection extends Service {
     }
     super(ctx, 'shellSelection')
     const report = message => ctx.logger.warn(message)
-    const baseInput = live ? { ...input, shell: 'bash' } : input
-    this.selected = startup?.selected ?? resolveSelection(baseInput, process.platform, process.env,
+    this.selected = startup?.selected ?? resolveSelection(input, process.platform, process.env,
       installedShells, report)
     startupSelections.set(root, { signature, selected: this.selected })
     this.available = installedShells

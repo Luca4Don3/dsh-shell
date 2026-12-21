@@ -13,16 +13,19 @@ function row(id) {
   return end < 0 ? rest : rest.slice(0, end)
 }
 
-test('the bundle declares one shell component for every platform', () => {
+test('the bundle declares one managed executor for each startup mode', () => {
   const ids = [...patch.matchAll(/^\s*- id: (\S+)\s*$/gm)].map((match) => match[1])
   assert.deepEqual(ids.filter((id) => id.startsWith('selected-')), ['selected-shell'])
+  assert.ok(ids.includes('shell-executor'))
   assert.doesNotMatch(patch, /dsh-shell\/shell-windows/)
 })
 
-test('the shell component is never disabled by a platform expression', () => {
-  assert.doesNotMatch(row('selected-shell'), /disabled:/)
-  assert.doesNotMatch(row('selected-shell'), /process\.platform/)
+test('exactly one executor row is enabled for the selected startup mode', () => {
+  assert.doesNotMatch(patch, /process\.platform/)
   assert.match(row('selected-shell'), /name: dsh-shell\/assembly/)
+  assert.match(row('selected-shell'), /disabled: !!js .*selected\?\.id !== 'default'/)
+  assert.match(row('shell-executor'), /name: dsh-shell\/shell/)
+  assert.match(row('shell-executor'), /disabled: !!js .*selected\?\.id === 'default'/)
 })
 
 test('the shell module exports the executor its platform needs', () => {
