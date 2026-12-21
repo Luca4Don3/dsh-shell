@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Shell environment",
+    "description": "Selects the shell that runs DSH agent commands and the minimal persistent terminal. Choose Auto, native Default, or a detected shell; changing the selection requires a full DSH restart and a new session. WSL selections require danger-full-access."
+  }
+}

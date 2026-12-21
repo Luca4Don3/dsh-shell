@@ -15,6 +15,7 @@ jobs:
           node-version: 24
       - if: runner.os == 'macOS'
         run: brew install fish
+      - run: npm run check
       - run: npm test
 
   host:

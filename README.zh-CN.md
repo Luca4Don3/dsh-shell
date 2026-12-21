@@ -4,7 +4,7 @@
 
 [English](README.md) | 中文
 
-在 DSH 界面选择模型命令与 `minimal` 持久终端使用的 Shell。v0.3.21 支持 DSH `0.2.2-rc.1` 至 `0.2.2-rc.5`、`0.2.3-alpha.2` 至 `0.2.3-alpha.4`、以及 `0.3.0-alpha.1` 至 `0.3.0-rc.4`。安装器按顶层 `engines.dsh` 中列出的精确版本校验。
+在 DSH 界面选择模型命令与 `minimal` 持久终端使用的 Shell。v0.3.22 支持 DSH `0.2.2-rc.1` 至 `0.2.2-rc.5`、`0.2.3-alpha.2` 至 `0.2.3-alpha.4`、以及 `0.3.0-alpha.1` 至 `0.3.0-rc.4`。安装器按顶层 `engines.dsh` 中列出的精确版本校验。
 
 ## 模式
 
@@ -79,6 +79,7 @@ dsh plugin --profile web add /absolute/path/to/dsh-shell
 - v0.3.19 修复四处补充边界场景：已保存的 WSL 发行版被卸载后自动回退到首个可用发行版，避免设置页保存按钮死锁；`resolveSelection` 按需探测 POSIX Shell 时同样执行 `preferInstallations`；`tool-posix` 注册同步抛错时立即释放 `jobs` 适配 fiber；非 WSL Windows Bash 环境按大小写不敏感去重 `MSYSTEM` / `CHERE_INVOKING`。
 - v0.3.20 新增 DSH `0.3.0-rc.3`。rc.2→rc.3 的四条升级指南涉及聊天预设收窄工具集并省略工作目录上下文、电脑操作技能默认提供、自动电脑操作默认开启，以及旧 CUA 构建产物清理；均不触及本插件的执行器、终端、持久终端或四个 Shell 预设。本插件导入的 16 个包除 agent-preset 另改了一份内置参考文档外均只有版本变化；cordis 4.2.1、loader 1.2.1、schemastery 3.20.1 仍落在已声明的 peer 范围内。已在隔离固定树上验收：host 42/43 通过（唯一跳过为固定 v0.2 legacy blob），差分套件 6/6 通过。
 - v0.3.21 新增 DSH `0.3.0-rc.4`（npm `next`）。该版本没有 `v0.3.0-rc.3` 升级指南目录，因此没有列出的迁移项。本插件导入的 16 个包中 12 个只有版本变化；`dsh-tool-bash` 是唯一的功能改动（执行层接受省略 `description`，模型 schema 仍要求 `description` 与 `command`，适配器的定义展开会保留该 `required` 列表）；cordis 4.2.1、loader 1.2.1、schemastery 3.20.1 未变。其余实质变化集中在客户端 UI、`dsh-exec-host` 与 `dsh-timeline`，本插件未导入。已在隔离固定树上验收：host 42/43 通过（唯一跳过为固定 v0.2 legacy blob），差分套件 6/6 通过，全量单测 164/193 通过，29 项按声明跳过。
+- v0.3.22 吸收第一批参考项目设计，运行时行为不变：新增中英文插件管理器元数据与原创图标，并加入发布包完整性校验（`npm run check`），在 `files` 漏掉导出或相对导入时让 CI 失败。热切换与 Windows 私有 Bash 工具仍处于设计阶段，记录在 [`docs/reference-designs.md`](docs/reference-designs.md)。
 - v0.3.3 修复 Auto/Manual 下的工具注册参数丢失：适配代理原先只转交 definition，会吞掉 DSH 0.2.2 的 `register(definition, { when })` 第二参数，导致按步骤的条件工具激活失效。现按原样透传全部尾随参数（含显式 undefined）。Default 模式完全绕过该代理，不受影响。
 - v0.3.4 修复 DSH `0.2.2-rc.1`／Cordis `4.1.0` 的配置事件兼容问题：新版通过首参传入作用域，不再绑定 `this`。预设监听器同时接受新旧调用方式，避免空值异常连带阻断其他插件和官方组件加载。终端与持久工具继承官方依赖声明，补齐新版工作目录服务；原生终端同时兼容新旧原始配置入口，保留作者指定的方言。不改写个人配置或自定义预设。
 - 保存配置不会热切换 Shell；启用、禁用、升级或回退组合包后都应重启。DSH rc.2 的可选插件失败不会必然使整个 GUI 退出；装配失败会报告错误，但本插件不强制终止应用。修复错误后才能继续运行命令。

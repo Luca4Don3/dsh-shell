@@ -1,13 +1,14 @@
 {
   "name": "dsh-shell",
   "description": "Select the shell for DSH agent commands and persistent terminals",
-  "version": "0.3.21",
+  "version": "0.3.22",
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Luca4Don3/dsh-shell.git"
   },
   "private": true,
+  "icon": "./icon.svg",
   "type": "module",
   "main": "./index.mjs",
   "exports": {
@@ -19,6 +20,8 @@
     "./terminal": "./terminal.mjs",
     "./persistent": "./persistent.mjs",
     "./package.json": "./package.json",
+    "./icon": "./icon.svg",
+    "./locale/*.json": "./locale/*.json",
     "./tool-windows": "./tool-windows.mjs",
     "./preset": "./preset.mjs",
     "./tool-posix": "./tool-posix.mjs"
@@ -44,6 +47,9 @@
     "cordis.patch.yml",
     "README.md",
     "README.zh-CN.md",
+    "docs",
+    "icon.svg",
+    "locale/*.json",
     "preset.mjs"
   ],
   "engines": {
@@ -93,6 +99,7 @@
     "@deepseek-ai/schemastery": { "optional": true }
   },
   "scripts": {
+    "check": "node scripts/verify-package-files.mjs",
     "test": "node --test --test-concurrency=1",
     "test:host": "node -e \"if (!process.env.DSH_OFFICIAL_ROOT) throw new Error('Set DSH_OFFICIAL_ROOT to an isolated official DSH installation')\" && node --test test/native-approval.test.mjs test/native-assembly.test.mjs test/native-jobs.test.mjs test/native-profile-lifecycle.test.mjs test/native-resolution.test.mjs",
     "test:native": "npm run test:host && node --test test/native-differential.test.mjs"

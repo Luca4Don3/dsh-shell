@@ -39,7 +39,8 @@ test('DSH resolves all runtime exports of an externally linked dsh-shell checkou
       await ctx.plugin(PluginPackages, { resolution })
       const { load } = await import(pathToFileURL(entry))
       for (const subpath of Object.keys(manifest.exports)) {
-        if (subpath === './client' || subpath === './package.json') continue
+        // Resource exports serve the Plugin Manager; Node must not import them.
+        if (subpath === './client' || subpath === './package.json' || subpath === './icon' || subpath === './locale/*.json') continue
         const name = subpath === '.' ? manifest.name : manifest.name + subpath.slice(1)
         assert.ok(await load(name), name)
       }

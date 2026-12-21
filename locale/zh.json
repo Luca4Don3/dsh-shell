@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Shell 环境",
+    "description": "选择 DSH Agent 命令与 minimal 持久终端使用的 Shell。可选 Auto、原生 Default 或本机检测到的 Shell；切换后需要完整重启 DSH 并新建会话。WSL 需要 danger-full-access。"
+  }
+}
