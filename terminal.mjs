@@ -10,6 +10,14 @@ export const Config = TerminalConfig
 
 class SelectedTerminalBackend extends BashTerminalBackend {
   async spawn(spec) {
+    if (this.live && this.selectionService !== undefined) {
+      const current = this.selectionService.current()
+      if (current !== undefined && !isWindowsBash(current)) {
+        this.selection = current
+        const [shellPath, ...shellArgs] = inheritPosixEnvironment([current.path, ...posixShellArgs(current)], current)
+        this.config = { ...this.baseConfig, shellPath, shellArgs }
+      }
+    }
     if (isWindowsBash(this.selection)) {
       const policy = this.ctx.sandboxPolicy.resolve({ session: spec.owner.session })
       assertBashPolicy(this.selection, policy)
@@ -73,8 +81,11 @@ export function apply(ctx, config) {
       const backend = new SelectedTerminalBackend(ctx, shellPath === original.config.shellPath && shellArgs.every((arg, index) => arg === original.config.shellArgs[index])
         ? original.config : { ...original.config, shellPath, shellArgs }, spawnTerminal)
       backend.selection = selection
+      backend.baseConfig = original.config
+      backend.selectionService = ctx.shellSelection
+      backend.live = ctx.shellSelection.live === true
       if (initializePosix) backend.createSession = (terminal, config) =>
-        initializePosixSession(original.createSession(terminal, config), selection, startupWorkdirs.get(terminal))
+        initializePosixSession(original.createSession(terminal, config), backend.selection, startupWorkdirs.get(terminal))
       return ctx.terminals.registerBackend(backend)
     },
   })
