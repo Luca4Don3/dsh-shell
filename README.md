@@ -90,6 +90,7 @@ The `github:` spec downloads over HTTPS from codeload.github.com; an npm mirror 
 - v0.6.3 is a release-only bump used to verify the detail page's "Update now" path against GitHub main end to end.
 - v0.6.5 is a release-only bump used to verify the detail page's "Update now" path on 0.6.4.
 - v0.6.7 is a release-only bump used to verify the post-update state on 0.6.6.
+- v0.6.8 merges the two mutually exclusive `selected-shell` and `shell-executor` rows into a single assembly row that mounts the official executor or `dsh-shell/shell` by startup selection. This fixes duplicate `shell` service registration during plugin updates (service shell has been registered at <SandboxBashExecutor>).
 - v0.6.6 reads the update outcome from `updateBundle`'s `result` instead of the top level, so a failed update is no longer reported as installed; a successful update hides "Update now" immediately.
 - v0.6.4 fixes the client update call: both `remote` and `remote.pluginManager` are required injections; without the outer `remote` the host refuses access with cannot get property "remote" without inject.
 - v0.6.2 shows the host's actual reason when an update fails, separating a rejected target, a network failure and a profile lock conflict.
