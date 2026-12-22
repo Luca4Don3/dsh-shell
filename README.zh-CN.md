@@ -86,6 +86,7 @@ dsh plugin --profile web add /absolute/path/to/dsh-shell
 - v0.4.1 保持运行时行为不变，记录 Loader 管理执行器路径的首次热更新验证。
 - v0.6.3 仅版本发布，用于验证插件页「立即更新」到 GitHub main 的完整热更新路径。
 - v0.6.5 仅版本发布，用于在 0.6.4 上验证插件页「立即更新」完整路径。
+- v0.6.7 仅版本发布，用于在 0.6.6 上验证「立即更新」成功后的状态刷新。
 - v0.6.6 修正更新结果的读取路径：`updateBundle` 的 `application` 在 `result` 内，之前的顶层读取会把失败误报成「更新已安装」；成功后立即隐藏「立即更新」。
 - v0.6.4 修复客户端更新调用：`remote` 与 `remote.pluginManager` 都是必需注入，缺少外层 `remote` 时宿主拒绝访问并报 cannot get property "remote" without inject。
 - v0.6.2 更新失败时在插件页显示宿主返回的具体原因，便于区分参数拒绝、网络失败与 profile 锁冲突。
