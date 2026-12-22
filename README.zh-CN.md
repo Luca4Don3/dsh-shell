@@ -85,6 +85,7 @@ dsh plugin --profile web add /absolute/path/to/dsh-shell
 - v0.4.0 将之前的运行时 Shell 切换并入 Auto，并移除额外的下拉选项。Auto 成为默认入口：设置页保留“当前 Shell”选择器，一次性命令和新开终端跟随它，已有持久终端保持原 Shell。选定执行器现在是由 Loader 管理的 `dsh-shell/shell` 条目，不再由 assembly 动态挂载子插件。预设行此时仍加载 dsh-shell 模块，因此包内版本更新依然会触发 HMR `unmanaged-plugin`；该阻塞在 v0.5.0 移除。Default 仍为启动时官方直通。
 - v0.4.1 保持运行时行为不变，记录 Loader 管理执行器路径的首次热更新验证。
 - v0.6.3 仅版本发布，用于验证插件页「立即更新」到 GitHub main 的完整热更新路径。
+- v0.6.5 仅版本发布，用于在 0.6.4 上验证插件页「立即更新」完整路径。
 - v0.6.4 修复客户端更新调用：`remote` 与 `remote.pluginManager` 都是必需注入，缺少外层 `remote` 时宿主拒绝访问并报 cannot get property "remote" without inject。
 - v0.6.2 更新失败时在插件页显示宿主返回的具体原因，便于区分参数拒绝、网络失败与 profile 锁冲突。
 - v0.6.1 只在手动点击「检查更新」后短暂显示「已是最新版本」，页面打开时的自动检查不再常驻该提示。
