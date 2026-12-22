@@ -88,6 +88,7 @@ dsh plugin --profile web add /absolute/path/to/dsh-shell
 - v0.6.5 仅版本发布，用于在 0.6.4 上验证插件页「立即更新」完整路径。
 - v0.6.7 仅版本发布，用于在 0.6.6 上验证「立即更新」成功后的状态刷新。
 - v0.6.9 仅版本发布，用于在 0.6.8 上验证单条目更新流程不再重复注册 shell 服务。
+- v0.6.12 把操作按钮行移到版本面板之外，作为卡片最下面一行；提示仍在按钮右侧。
 - v0.6.11 把「最新提交」从独立行并入「最新版本」行（显示为 `0.6.11 (53db850)`），版本信息保持两行，操作按钮与提示统一放在面板最后一行。
 - v0.6.10 统一 GitHub 版本卡片的操作行：检查、立即更新、确认、取消都用 outline 样式，所有提示（已是最新版本、可更新、确认问句、更新完成、失败原因）统一显示在按钮右侧，不再占用底部说明行。
 - v0.6.8 把 `selected-shell` 与 `shell-executor` 两个互斥条目合并为单个 assembly 条目，由 assembly 按启动选择挂官方执行器或 `dsh-shell/shell`；修复插件更新时两个条目同时求值、重复注册 `shell` 服务（service shell has been registered at <SandboxBashExecutor>）。
