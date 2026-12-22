@@ -333,10 +333,18 @@ window.__ModuleLoader__.load({
         try {
           const answer = await props.applyUpdate(latest.version, latest.spec)
           if (!answer || answer.ok !== true) throw new Error(answer?.error?.message ?? 'update failed')
-          const application = answer.value?.application
+          // updateBundle 返回 { from, to, step, result }，application 在 result 里。
+          const value = answer.value
+          const application = value?.result?.application ?? value?.application
+          if (application === 'failed' || application === 'cancelled' || application === undefined) {
+            const failure = value?.result?.error
+            throw new Error(failure?.diagnostic ?? failure?.code ?? 'update did not apply')
+          }
           patch({
             phase: 'ready',
             confirming: false,
+            // 已安装目标版本后不再显示“立即更新”，即使页面还没重新挂载。
+            installed: latest.version,
             note: application === 'applied' ? t('updateApplied')
               : application === 'restart-required' ? t('updateRestart') : t('updateDone'),
           })
