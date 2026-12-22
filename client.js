@@ -162,6 +162,7 @@ window.__ModuleLoader__.load({
 .ts-select:disabled { color: var(--dsw-alias-label-tertiary); cursor: default; }
 .ts-hint { margin: 0; font-size: 12px; line-height: 1.5; color: var(--dsw-alias-label-tertiary); }
 .ts-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+.ts-actions .ts-status { margin-left: auto; }
 .ts-status { font-size: 12px; line-height: 1.5; }
 .ts-live-actions { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
 .ts-status[data-tone="ok"] { color: var(--dsw-alias-label-secondary); }
@@ -356,6 +357,13 @@ window.__ModuleLoader__.load({
         }
       }
 
+      const hintText = state.error !== null ? { tone: 'error', text: state.error, role: 'alert' }
+        : state.note !== null ? { tone: 'ok', text: state.note }
+          : state.confirming === true ? { tone: 'muted', text: t('updateConfirmHint').replace('{version}', latest.version) }
+            : available ? { tone: 'info', text: t('updateAvailable') }
+              : flash !== null ? { tone: 'muted', text: flash }
+                : null
+
       return h('section', { className: 'ts-section' },
         h('h4', { className: 'ts-title' }, t('updateTitle')),
         h('p', { className: 'ts-desc' }, t('updateDesc')),
@@ -373,21 +381,20 @@ window.__ModuleLoader__.load({
           h(Button, { variant: 'outline', disabled: busy, onClick: () => void check(undefined, true) },
             busy ? t('updateChecking') : t('updateCheck')),
           available && state.confirming !== true
-            ? h(Button, { disabled: busy, onClick: () => patch({ confirming: true, note: null, error: null }) }, t('updateNow'))
+            ? h(Button, { variant: 'outline', disabled: busy, onClick: () => patch({ confirming: true, note: null, error: null }) }, t('updateNow'))
             : null,
           state.confirming === true
-            ? h(Button, { disabled: busy, onClick: () => void update() }, busy ? t('updateBusy') : t('updateConfirm'))
+            ? h(Button, { variant: 'outline', disabled: busy, onClick: () => void update() }, busy ? t('updateBusy') : t('updateConfirm'))
             : null,
           state.confirming === true
             ? h(Button, { variant: 'outline', disabled: busy, onClick: () => patch({ confirming: false }) }, t('updateCancel'))
             : null,
-          state.error !== null ? h('span', { className: 'ts-status', 'data-tone': 'error', role: 'alert' }, state.error) : null,
-          state.note !== null ? h('span', { className: 'ts-status', 'data-tone': 'ok', role: 'status' }, state.note) : null),
-        state.confirming === true
-          ? h('p', { className: 'ts-hint' }, t('updateConfirmHint').replace('{version}', latest.version))
-          : available ? h('p', { className: 'ts-hint' }, t('updateAvailable'))
-            : flash !== null ? h('p', { className: 'ts-hint' }, flash)
-              : null,
+          // 所有更新提示统一放在按钮右侧，与失败原因同一位置。
+          hintText === null ? null : h('span', {
+            className: 'ts-status',
+            'data-tone': hintText.tone,
+            role: hintText.role ?? 'status',
+          }, hintText.text)),
       )
     }
 
