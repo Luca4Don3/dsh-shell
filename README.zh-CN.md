@@ -4,7 +4,7 @@
 
 [English](README.md) | 中文
 
-在 DSH 界面选择模型命令与 `minimal` 持久终端使用的 Shell。v0.4.0 支持 DSH `0.2.2-rc.1` 至 `0.2.2-rc.5`、`0.2.3-alpha.2` 至 `0.2.3-alpha.4`、以及 `0.3.0-alpha.1` 至 `0.3.0-rc.4`。安装器按顶层 `engines.dsh` 中列出的精确版本校验。
+在 DSH 界面选择模型命令与 `minimal` 持久终端使用的 Shell。v0.4.1 支持 DSH `0.2.2-rc.1` 至 `0.2.2-rc.5`、`0.2.3-alpha.2` 至 `0.2.3-alpha.4`、以及 `0.3.0-alpha.1` 至 `0.3.0-rc.4`。安装器按顶层 `engines.dsh` 中列出的精确版本校验。
 
 ## 模式
 
@@ -83,6 +83,7 @@ dsh plugin --profile web add /absolute/path/to/dsh-shell
 - v0.3.23 新增可选的 POSIX Live 模式。选择 `live` 后以已安装的 bash 为初始 Shell，并保持 `bash` 工具名；设置页新增由 `/api/dsh-shell/live` 支持的热切换选择器，后续一次性命令无需重启即可改用其他 bash 兼容 Shell。首次切换到 live 仍需重启；持久终端保持启动时的 Shell；Windows 继续使用既有模式。已在 rc.3/rc.4 上验证：host 42/43、差分 6/6、全量单测 166/195 通过（29 项按声明跳过）；live 路由有独立测试。
 - v0.3.24 让新开终端跟随 Live 选择：终端后端在 spawn 时重新读取 `ShellSelection.current()`，按新 Shell 重新计算登录环境继承；已有持久终端保持原 Shell。已在 rc.3/rc.4 上验证：host 42/43、差分 6/6、全量单测 166/195 通过（29 项按声明跳过）。
 - v0.4.0 将之前的运行时 Shell 切换并入 Auto，并移除额外的下拉选项。Auto 成为默认入口：设置页保留“当前 Shell”选择器，一次性命令和新开终端跟随它，已有持久终端保持原 Shell。选定执行器现在是由 Loader 管理的 `dsh-shell/shell` 条目，不再由 assembly 动态挂载子插件，从而移除 Auto/Manual 插件热更新的 HMR `unmanaged-plugin` 阻塞；但从 0.3.x 首次升级仍需重启一次，因为运行中的 0.3.x assembly 子插件不在 Loader 条目树中。Default 仍为启动时官方直通。
+- v0.4.1 保持运行时行为不变，记录 Loader 管理执行器路径的首次热更新验证。
 - v0.3.3 修复 Auto/Manual 下的工具注册参数丢失：适配代理原先只转交 definition，会吞掉 DSH 0.2.2 的 `register(definition, { when })` 第二参数，导致按步骤的条件工具激活失效。现按原样透传全部尾随参数（含显式 undefined）。Default 模式完全绕过该代理，不受影响。
 - v0.3.4 修复 DSH `0.2.2-rc.1`／Cordis `4.1.0` 的配置事件兼容问题：新版通过首参传入作用域，不再绑定 `this`。预设监听器同时接受新旧调用方式，避免空值异常连带阻断其他插件和官方组件加载。终端与持久工具继承官方依赖声明，补齐新版工作目录服务；原生终端同时兼容新旧原始配置入口，保留作者指定的方言。不改写个人配置或自定义预设。
 - 保存配置不会热切换 Shell；Auto 模式请使用设置页的热切换选择器。启用、禁用、升级或回退组合包后都应重启。DSH rc.2 的可选插件失败不会必然使整个 GUI 退出；装配失败会报告错误，但本插件不强制终止应用。修复错误后才能继续运行命令。

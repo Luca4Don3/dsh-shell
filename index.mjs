@@ -101,6 +101,7 @@ class ShellSelection extends Service {
   }
 }
 
+// The selected executor and this selection service are separate Loader entries in 0.4.x.
 export function apply(ctx, config) {
   installPresetSelection(ctx)
   const selection = new ShellSelection(ctx, config)
