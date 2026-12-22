@@ -277,8 +277,14 @@ window.__ModuleLoader__.load({
         phase: 'loading', installed: undefined, latest: undefined, error: null, note: null, confirming: false,
       })
       const patch = (next) => setState((current) => ({ ...current, ...next }))
+      // 手动检查的短暂提示；初始自动检查不显示“已是最新版本”，避免常驻信息。
+      const hintTimer = React.useRef(undefined)
+      const [flash, setFlash] = React.useState(null)
+      React.useEffect(() => () => {
+        if (hintTimer.current !== undefined) clearTimeout(hintTimer.current)
+      }, [])
 
-      const check = React.useCallback(async (isCancelled = () => false) => {
+      const check = React.useCallback(async (isCancelled = () => false, manual = false) => {
         if (!target) return
         patch({ phase: 'checking', error: null, note: null, confirming: false })
         let latest
@@ -296,7 +302,16 @@ window.__ModuleLoader__.load({
           return
         }
         if (isCancelled()) return
-        patch({ phase: 'ready', installed: typeof latest.installed === 'string' ? latest.installed : undefined, latest, error: null })
+        const nextInstalled = typeof latest.installed === 'string' ? latest.installed : undefined
+        patch({ phase: 'ready', installed: nextInstalled, latest, error: null })
+        if (manual) {
+          const newer = nextInstalled !== undefined && compareVersions(latest.version, nextInstalled) > 0
+          if (!newer) {
+            if (hintTimer.current !== undefined) clearTimeout(hintTimer.current)
+            setFlash(t('updateUpToDate'))
+            hintTimer.current = setTimeout(() => { hintTimer.current = undefined; setFlash(null) }, 4000)
+          }
+        }
       }, [props, t, target])
 
       React.useEffect(() => {
@@ -344,7 +359,7 @@ window.__ModuleLoader__.load({
             h('span', { className: 'ts-label' }, t('updateCommit')),
             h('a', { className: 'ts-update-value ts-update-link', href: latest.commitUrl, target: '_blank', rel: 'noreferrer noopener' }, latest.commit.slice(0, 7)))),
         h('div', { className: 'ts-actions' },
-          h(Button, { variant: 'outline', disabled: busy, onClick: () => void check() },
+          h(Button, { variant: 'outline', disabled: busy, onClick: () => void check(undefined, true) },
             busy ? t('updateChecking') : t('updateCheck')),
           available && state.confirming !== true
             ? h(Button, { disabled: busy, onClick: () => patch({ confirming: true, note: null, error: null }) }, t('updateNow'))
@@ -359,8 +374,9 @@ window.__ModuleLoader__.load({
           state.note !== null ? h('span', { className: 'ts-status', 'data-tone': 'ok', role: 'status' }, state.note) : null),
         state.confirming === true
           ? h('p', { className: 'ts-hint' }, t('updateConfirmHint').replace('{version}', latest.version))
-          : h('p', { className: 'ts-hint' }, available ? t('updateAvailable')
-            : (state.phase === 'ready' && state.error === null ? t('updateUpToDate') : t('updateDesc'))),
+          : available ? h('p', { className: 'ts-hint' }, t('updateAvailable'))
+            : flash !== null ? h('p', { className: 'ts-hint' }, flash)
+              : null,
       )
     }
 
