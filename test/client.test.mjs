@@ -335,3 +335,247 @@ test('a removed saved WSL distribution falls back to the first available choice 
   const saveButton = findAll(tree, n => n.type === 'button' && n.props?.variant === 'primary')[0]
   assert.equal(saveButton.props.disabled, false)
 })
+
+test('the GitHub update section only renders for dsh-shell and handles check, confirm, and hot-reload', async () => {
+  const fetched = []
+  let localBundle
+  runInNewContext(readFileSync(new URL('../client.js', import.meta.url), 'utf8'), {
+    window: { __ModuleLoader__: { load(value) { localBundle = value } } },
+    setTimeout,
+    clearTimeout,
+    console,
+    fetch: async (url) => {
+      fetched.push(String(url))
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          repository: 'Luca4Don3/dsh-shell',
+          version: '0.6.13',
+          installed: '0.6.12',
+          commit: 'b'.repeat(40),
+          spec: `github:Luca4Don3/dsh-shell#${'b'.repeat(40)}`,
+          commitUrl: `https://github.com/Luca4Don3/dsh-shell/commit/${'b'.repeat(40)}`,
+          commitMessage: 'feat(client): polish update UI',
+          publishedAt: '2026-12-22T06:00:00Z',
+          checkedAt: '2026-12-22T07:00:00Z',
+        }),
+      }
+    },
+  })
+  const slots = []
+  let cursor = 0
+  let effects = []
+  const React = {
+    createElement: (type, props, ...children) => ({ type, props, children }),
+    useSyncExternalStore: (_subscribe, read) => read(),
+    useState(initial) {
+      const index = cursor++
+      if (!(index in slots)) slots[index] = initial
+      const set = (next) => { slots[index] = typeof next === 'function' ? next(slots[index]) : next }
+      return [slots[index], set]
+    },
+    useCallback: (fn) => fn,
+    useEffect: (callback) => { effects.push(callback) },
+  }
+  const module = localBundle.factory((name) => (name === 'react' ? React : { Button: 'button' }))
+  let detailComponent
+  let injectedProps
+  const updateCalls = []
+  module.apply({
+    locale: { bind: () => (key) => key, register() {} },
+    configForms: {
+      get: () => ({ subscribe() {}, getSnapshot() {} }),
+      describe: () => ({ subscribe() {}, getSnapshot() {} }),
+      whileServed: (_entries, register) => register(),
+    },
+    remote: {
+      pluginManager: {
+        updateBundle: async (name, version, opts) => {
+          updateCalls.push([name, version, opts])
+          return { ok: true, value: { result: { application: 'applied' } } }
+        },
+      },
+    },
+    slots: {
+      inject: (_slot, register) => register(),
+      register: (options, value) => {
+        if (options.name === 'plugins.detail.section') {
+          detailComponent = value
+          injectedProps = options.inject()
+        }
+        return () => {}
+      },
+    },
+    effect: (register) => register(),
+  })
+
+  const findAll = (node, pred, out = []) => {
+    if (!node || typeof node !== 'object') return out
+    if (pred(node)) out.push(node)
+    for (const child of node.children?.flat(Infinity) ?? []) findAll(child, pred, out)
+    return out
+  }
+  const textOf = (node) => {
+    if (typeof node === 'string' || typeof node === 'number') return String(node)
+    if (!node || typeof node !== 'object') return ''
+    return (node.children?.flat(Infinity) ?? []).map(textOf).join('')
+  }
+
+  // Non-matching bundle returns null.
+  cursor = 0
+  assert.equal(detailComponent({ t: (k) => k, subject: { kind: 'bundle', pkg: { name: 'other' } }, ...injectedProps }), null)
+
+  const render = () => {
+    cursor = 0
+    effects = []
+    return detailComponent({
+      t: (k) => k,
+      subject: { kind: 'bundle', pkg: { name: 'dsh-shell' } },
+      ...injectedProps,
+    })
+  }
+  // Initial render triggers mount effect -> auto check without ?force=1.
+  render()
+  for (const fn of effects) fn()
+  await new Promise((r) => setTimeout(r, 0))
+  assert.deepEqual(fetched, ['/api/dsh-shell/github-update'])
+
+  // Available state: shows v0.6.12 -> v0.6.13, commit summary, and primary Update now button.
+  const availableTree = render()
+  assert.match(textOf(availableTree), /v0\.6\.12/)
+  assert.match(textOf(availableTree), /v0\.6\.13/)
+  assert.match(textOf(availableTree), /feat\(client\): polish update UI/)
+  const updateBtn = findAll(availableTree, (n) => n.type === 'button' && textOf(n) === 'updateNow')[0]
+  assert.ok(updateBtn)
+  assert.equal(updateBtn.props.variant, 'primary')
+
+  // Manual check button calls ?force=1.
+  const checkBtn = findAll(availableTree, (n) => n.type === 'button' && textOf(n) === 'updateCheck')[0]
+  checkBtn.props.onClick()
+  await new Promise((r) => setTimeout(r, 0))
+  assert.equal(fetched[1], '/api/dsh-shell/github-update?force=1')
+
+  // Click Update now -> opens confirmation box with primary Confirm button.
+  findAll(render(), (n) => n.type === 'button' && textOf(n) === 'updateNow')[0].props.onClick()
+  const confirmTree = render()
+  const confirmBtn = findAll(confirmTree, (n) => n.type === 'button' && textOf(n) === 'updateConfirm')[0]
+  assert.ok(confirmBtn)
+  assert.equal(confirmBtn.props.variant, 'primary')
+
+  // Click Confirm -> calls pluginManager.updateBundle, updates installed to 0.6.13, hides update button.
+  confirmBtn.props.onClick()
+  await new Promise((r) => setTimeout(r, 0))
+  assert.deepEqual(JSON.parse(JSON.stringify(updateCalls)), [['dsh-shell', '0.6.13', { spec: `github:Luca4Don3/dsh-shell#${'b'.repeat(40)}` }]])
+  const doneTree = render()
+  assert.equal(findAll(doneTree, (n) => n.type === 'button' && textOf(n) === 'updateNow').length, 0)
+  const banner = findAll(doneTree, (n) => n.props?.className === 'ts-ghu-banner')[0]
+  assert.equal(banner.props['data-tone'], 'ok')
+  assert.equal(textOf(banner), 'updateApplied')
+})
+
+test('the GitHub update section shows server error details and restart-required warning', async () => {
+  let responseMode = 'error'
+  let localBundle
+  runInNewContext(readFileSync(new URL('../client.js', import.meta.url), 'utf8'), {
+    window: { __ModuleLoader__: { load(value) { localBundle = value } } },
+    setTimeout,
+    clearTimeout,
+    console,
+    fetch: async () => {
+      if (responseMode === 'error') {
+        return { ok: false, status: 502, json: async () => ({ error: 'GitHub API 限流，请稍后再试' }) }
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          repository: 'Luca4Don3/dsh-shell',
+          version: '0.7.0',
+          installed: '0.6.12',
+          commit: 'c'.repeat(40),
+          spec: `github:Luca4Don3/dsh-shell#${'c'.repeat(40)}`,
+          commitUrl: `https://github.com/Luca4Don3/dsh-shell/commit/${'c'.repeat(40)}`,
+          checkedAt: '2026-12-22T07:00:00Z',
+        }),
+      }
+    },
+  })
+  const slots = []
+  let cursor = 0
+  let effects = []
+  const React = {
+    createElement: (type, props, ...children) => ({ type, props, children }),
+    useSyncExternalStore: (_subscribe, read) => read(),
+    useState(initial) {
+      const index = cursor++
+      if (!(index in slots)) slots[index] = initial
+      const set = (next) => { slots[index] = typeof next === 'function' ? next(slots[index]) : next }
+      return [slots[index], set]
+    },
+    useCallback: (fn) => fn,
+    useEffect: (callback) => { effects.push(callback) },
+  }
+  const module = localBundle.factory((name) => (name === 'react' ? React : { Button: 'button' }))
+  let detailComponent
+  let injectedProps
+  let updateResult = { ok: true, value: { result: { application: 'failed', error: { diagnostic: 'lock busy' } } } }
+  module.apply({
+    locale: { bind: () => (key) => key, register() {} },
+    configForms: {
+      get: () => ({ subscribe() {}, getSnapshot() {} }),
+      describe: () => ({ subscribe() {}, getSnapshot() {} }),
+      whileServed: (_entries, register) => register(),
+    },
+    remote: { pluginManager: { updateBundle: async () => updateResult } },
+    slots: {
+      inject: (_slot, register) => register(),
+      register: (options, value) => {
+        if (options.name === 'plugins.detail.section') { detailComponent = value; injectedProps = options.inject() }
+        return () => {}
+      },
+    },
+    effect: (register) => register(),
+  })
+  const findAll = (node, pred, out = []) => {
+    if (!node || typeof node !== 'object') return out
+    if (pred(node)) out.push(node)
+    for (const child of node.children?.flat(Infinity) ?? []) findAll(child, pred, out)
+    return out
+  }
+  const textOf = (node) => (typeof node === 'string' || typeof node === 'number' ? String(node)
+    : !node || typeof node !== 'object' ? '' : (node.children?.flat(Infinity) ?? []).map(textOf).join(''))
+  const render = () => {
+    cursor = 0
+    effects = []
+    return detailComponent({ t: (k) => k, subject: { kind: 'bundle', pkg: { name: 'dsh-shell' } }, ...injectedProps })
+  }
+
+  // Initial check returns 502 with server error -> error banner surfaces exact server reason.
+  render()
+  for (const fn of effects) fn()
+  await new Promise((r) => setTimeout(r, 0))
+  const errBanner = findAll(render(), (n) => n.props?.className === 'ts-ghu-banner')[0]
+  assert.equal(errBanner.props['data-tone'], 'error')
+  assert.match(textOf(errBanner), /GitHub API 限流/)
+
+  // Recovery check succeeds, failed update surfaces host diagnostic.
+  responseMode = 'ok'
+  findAll(render(), (n) => n.type === 'button' && textOf(n) === 'updateCheck')[0].props.onClick()
+  await new Promise((r) => setTimeout(r, 0))
+  findAll(render(), (n) => n.type === 'button' && textOf(n) === 'updateNow')[0].props.onClick()
+  findAll(render(), (n) => n.type === 'button' && textOf(n) === 'updateConfirm')[0].props.onClick()
+  await new Promise((r) => setTimeout(r, 0))
+  const failBanner = findAll(render(), (n) => n.props?.className === 'ts-ghu-banner')[0]
+  assert.equal(failBanner.props['data-tone'], 'error')
+  assert.match(textOf(failBanner), /lock busy/)
+
+  // Retry succeeds with restart-required -> warn banner.
+  updateResult = { ok: true, value: { result: { application: 'restart-required' } } }
+  findAll(render(), (n) => n.type === 'button' && textOf(n) === 'updateNow')[0].props.onClick()
+  findAll(render(), (n) => n.type === 'button' && textOf(n) === 'updateConfirm')[0].props.onClick()
+  await new Promise((r) => setTimeout(r, 0))
+  const warnBanner = findAll(render(), (n) => n.props?.className === 'ts-ghu-banner')[0]
+  assert.equal(warnBanner.props['data-tone'], 'warn')
+  assert.equal(textOf(warnBanner), 'updateRestart')
+})

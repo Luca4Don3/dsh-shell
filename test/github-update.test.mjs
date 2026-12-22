@@ -23,7 +23,14 @@ test('the checker reads the main commit and its package.json version', async () 
   const calls = []
   const checker = createGithubUpdateChecker({
     fetch: stubFetch([
-      ['/commits/main', () => response({ sha: SHA, html_url: 'https://example/commit', commit: { committer: { date: '2026-12-22T00:00:00Z' } } })],
+      ['/commits/main', () => response({
+        sha: SHA,
+        html_url: 'https://example/commit',
+        commit: {
+          message: 'feat(client): redesign update card\n\nmore body lines',
+          committer: { date: '2026-12-22T00:00:00Z' },
+        },
+      })],
       ['/contents/package.json', () => response({ encoding: 'base64', content: manifest })],
     ], calls),
     now: () => 1_000_000,
@@ -34,6 +41,7 @@ test('the checker reads the main commit and its package.json version', async () 
   assert.equal(info.version, '0.6.0')
   assert.equal(info.packageName, 'dsh-shell')
   assert.equal(info.commitUrl, 'https://example/commit')
+  assert.equal(info.commitMessage, 'feat(client): redesign update card')
   assert.equal(info.checkedAt, '1970-01-01T00:16:40.000Z')
   assert.equal(calls.length, 2)
   assert.equal(calls[0].init.headers['user-agent'], 'dsh-shell-update-check')
@@ -122,4 +130,19 @@ test('the route rejects non-GET requests and reports a failed check', async () =
   await registered[0].handler({ method: 'GET', headers: {} }, failed.res)
   assert.equal(failed.answer.statusCode, 502)
   assert.equal(JSON.parse(failed.answer.body).error, 'down')
+})
+
+test('the route forwards force=1 to bypass the cache', async () => {
+  const registered = []
+  const seen = []
+  const ctx = { webServer: { register(route) { registered.push(route); return () => {} } }, get() { return undefined } }
+  registerGithubUpdateRoute(ctx, {
+    check: async (opts) => {
+      seen.push(opts)
+      return { repository: 'Luca4Don3/dsh-shell', packageName: 'dsh-shell', version: '0.6.13', commit: SHA, spec: `github:Luca4Don3/dsh-shell#${SHA}`, commitUrl: `https://github.com/Luca4Don3/dsh-shell/commit/${SHA}`, checkedAt: '2026-12-22T07:00:00Z' }
+    },
+  })
+  await registered[0].handler({ method: 'GET', url: '/api/dsh-shell/github-update', headers: {} }, stubResponse().res)
+  await registered[0].handler({ method: 'GET', url: '/api/dsh-shell/github-update?force=1', headers: {} }, stubResponse().res)
+  assert.deepEqual(seen, [{ force: false }, { force: true }])
 })

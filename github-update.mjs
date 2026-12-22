@@ -37,6 +37,15 @@ export class GithubUpdateError extends Error {
   }
 }
 
+/** 提取提交首行作为简短更新摘要，避免多行正文撑开页面。 */
+function commitSummary(raw) {
+  if (typeof raw !== 'string') return undefined
+  const firstLine = raw.split(/\r?\n/u).map((line) => line.trim()).find((line) => line.length > 0)
+  if (firstLine === undefined) return undefined
+  const normalized = firstLine.replace(/\s+/gu, ' ')
+  return normalized.length > 120 ? `${normalized.slice(0, 119)}…` : normalized
+}
+
 /** 创建带短 TTL 缓存的 GitHub 更新检查器。 */
 export function createGithubUpdateChecker(options = {}) {
   const repository = options.repository ?? GITHUB_REPOSITORY
@@ -86,6 +95,7 @@ export function createGithubUpdateChecker(options = {}) {
     if (version === undefined) throw new GithubUpdateError('GitHub package.json 版本无效', 'invalid_manifest')
     const commitUrl = typeof commit.html_url === 'string' ? commit.html_url : `https://github.com/${repository}/commit/${sha}`
     const publishedAt = typeof commit.commit?.committer?.date === 'string' ? commit.commit.committer.date : undefined
+    const commitMessage = commitSummary(commit.commit?.message)
     return {
       repository,
       packageName,
@@ -94,6 +104,7 @@ export function createGithubUpdateChecker(options = {}) {
       spec: `github:${repository}#${sha}`,
       commitUrl,
       ...(publishedAt === undefined ? {} : { publishedAt }),
+      ...(commitMessage === undefined ? {} : { commitMessage }),
       checkedAt: new Date(now()).toISOString(),
     }
   }
@@ -133,6 +144,15 @@ function trusted(req) {
   return true
 }
 
+function forceRequested(req) {
+  if (typeof req?.url !== 'string') return false
+  try {
+    return new URL(req.url, 'http://localhost').searchParams.get('force') === '1'
+  } catch {
+    return false
+  }
+}
+
 /** 只读的 GitHub 版本路由；返回最新版本、提交和当前安装版本。 */
 export function registerGithubUpdateRoute(ctx, checker = createGithubUpdateChecker()) {
   const installed = installedVersion()
@@ -146,7 +166,7 @@ export function registerGithubUpdateRoute(ctx, checker = createGithubUpdateCheck
         const rejection = connection?.requestRejection?.(req)
         if (rejection !== undefined) return json(res, rejection, { ok: false, error: rejection === 401 ? 'unauthorized' : 'forbidden' })
         if (!trusted(req)) return json(res, 403, { ok: false, error: 'forbidden' })
-        const info = await checker.check()
+        const info = await checker.check({ force: forceRequested(req) })
         return json(res, 200, { ...info, installed })
       } catch (error) {
         return json(res, 502, { error: String(error?.message ?? error) })
