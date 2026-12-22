@@ -248,7 +248,8 @@ window.__ModuleLoader__.load({
           ? [] : [{ op: 'set', path: [field], value }])
     }
 
-    const inject = ['slots', 'configForms', 'locale', 'remote.pluginManager']
+    // `remote` 是外层服务，`remote.pluginManager` 是子服务，Cordis 两者都要声明。
+    const inject = ['slots', 'configForms', 'locale', 'remote', 'remote.pluginManager']
 
     /** 版本号比较：核心数字段优先，稳定版高于同号预发布版。 */
     function compareVersions(a, b) {
