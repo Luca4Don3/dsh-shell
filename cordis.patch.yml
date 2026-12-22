@@ -12,15 +12,13 @@
       config:
         shell: auto
     - id: selected-shell
+      # 单个执行器条目：assembly 在启动选择为 default 时挂官方执行器，否则动态
+      # 挂载 dsh-shell/shell。保留为一条，避免插件更新（先 remove 再 install）时
+      # 两个互斥的 !!js 条目同时求值并重复注册 shell 服务。
       # No timeoutMs here on purpose: the official executors each own their
       # defaults (bash 60s, pwsh 120s). A hard-coded 60s would halve the
       # Windows one-shot default. Set it only to override both platforms.
       name: dsh-shell/assembly
-      disabled: !!js "ctx.get('shellSelection')?.selected?.id !== 'default'"
-      config: {}
-    - id: shell-executor
-      name: dsh-shell/shell
-      disabled: !!js "ctx.get('shellSelection')?.selected?.id === 'default'"
       config: {}
 
 # Preserve authored presets (including user modifications). The selection plugin
