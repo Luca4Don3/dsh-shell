@@ -405,7 +405,8 @@ window.__ModuleLoader__.load({
       return h('section', { className: 'ts-section' },
         h('h4', { className: 'ts-title' }, t('updateTitle')),
         h('p', { className: 'ts-desc' }, t('updateDesc')),
-        h('div', { className: 'ts-panel' }, rows, actions))
+        h('div', { className: 'ts-panel' }, rows),
+        actions)
     }
 
     function apply(ctx) {
