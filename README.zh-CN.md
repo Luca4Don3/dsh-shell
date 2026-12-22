@@ -87,6 +87,7 @@ dsh plugin --profile web add /absolute/path/to/dsh-shell
 - v0.6.3 仅版本发布，用于验证插件页「立即更新」到 GitHub main 的完整热更新路径。
 - v0.6.5 仅版本发布，用于在 0.6.4 上验证插件页「立即更新」完整路径。
 - v0.6.7 仅版本发布，用于在 0.6.6 上验证「立即更新」成功后的状态刷新。
+- v0.6.9 仅版本发布，用于在 0.6.8 上验证单条目更新流程不再重复注册 shell 服务。
 - v0.6.8 把 `selected-shell` 与 `shell-executor` 两个互斥条目合并为单个 assembly 条目，由 assembly 按启动选择挂官方执行器或 `dsh-shell/shell`；修复插件更新时两个条目同时求值、重复注册 `shell` 服务（service shell has been registered at <SandboxBashExecutor>）。
 - v0.6.6 修正更新结果的读取路径：`updateBundle` 的 `application` 在 `result` 内，之前的顶层读取会把失败误报成「更新已安装」；成功后立即隐藏「立即更新」。
 - v0.6.4 修复客户端更新调用：`remote` 与 `remote.pluginManager` 都是必需注入，缺少外层 `remote` 时宿主拒绝访问并报 cannot get property "remote" without inject。
