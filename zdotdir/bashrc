@@ -1,0 +1,5 @@
+# dsh-shell：官方 terminal-bash 的 bash 提示符协议。
+# 官方通过环境变量提供同样的值；这里用 rcfile 安装，避免经过 POSIX Shell
+# 引导脚本时 PS1/PROMPT_COMMAND 被子 Shell 丢弃。
+PS1='dsh> '
+PROMPT_COMMAND='printf "\033]133;D;%s\007" "$?"; PS1='"'"'dsh> '"'"''

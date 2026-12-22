@@ -2,6 +2,7 @@ import { Context, Service } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import { detectInstalledShells, listedInstallations, preferInstallations, resolveSelection } from './selection.mjs'
 import { installPresetSelection } from './preset.mjs'
+import { terminalStatePath, writeTerminalState } from './posix-terminal.mjs'
 import { LIVE_SHELLS, registerLiveRoutes } from './live.mjs'
 
 export const name = 'dsh-shell'
@@ -68,6 +69,26 @@ class ShellSelection extends Service {
     this.live = live
     this.liveSelection = undefined
     this.report = report
+    // 官方 terminal-bash 读取一次配置中的 shellPath；状态文件让每次 spawn 的
+    // 引导脚本读到当前选择，因此新终端可以在不重启、不加载预设内 dsh-shell
+    // 模块的情况下跟随运行时切换。
+    this.terminalStatePath = undefined
+    this.terminalState = undefined
+    if (this.selected.id !== 'default') {
+      const path = terminalStatePath(ctx.baseUrl ?? import.meta.url)
+      try {
+        writeTerminalState(path, this.current())
+        this.terminalStatePath = path
+        this.terminalState = { statePath: path }
+      } catch (error) {
+        report(`dsh-shell: cannot prepare the terminal shell state (${error.message}); terminals keep the official shell`)
+      }
+    }
+  }
+
+  /** Configuration the preset adapter injects into the official terminal row. */
+  get terminal() {
+    return this.terminalState
   }
 
   current() {
@@ -93,6 +114,13 @@ class ShellSelection extends Service {
     const next = resolveSelection({ shell: choice.id }, process.platform, process.env, this.available, this.report)
     if (!LIVE_SHELLS.has(next.shell)) throw new Error('dsh-shell: live switching supports bash-compatible shells only')
     this.liveSelection = next
+    if (this.terminalStatePath !== undefined) {
+      try {
+        writeTerminalState(this.terminalStatePath, next)
+      } catch (error) {
+        this.report(`dsh-shell: cannot update the terminal shell state (${error.message}); new terminals keep the previous shell`)
+      }
+    }
     return next
   }
 
@@ -115,11 +143,14 @@ export function apply(ctx, config) {
   // Native presets and tools already supply their official guidance.
   if (selection.selected.id === 'default') return
   const { id, dialect } = selection.selected
+  const currentShell = selection.current().shell ?? 'bash'
+  // The shipped tool keeps its official name; say which shell actually runs so
+  // the model does not write the wrong syntax.
   const guidance = selection.live
-    ? 'The one-shot shell tool runs the POSIX shell selected by live switching; changing it in Settings takes effect for the next command. Persistent terminals keep the shell selected at startup.'
+    ? `The one-shot shell tool keeps the official name bash but runs ${currentShell} at runtime; changing the current shell in Settings takes effect for the next one-shot command and new terminals. Write ${currentShell} syntax inside command. Existing persistent terminals keep the shell they started with.`
     : id === 'wsl'
     ? 'The one-shot tool runs Bash inside the selected WSL distribution. Write Bash commands and Linux paths inside command. The workdir parameter must use a Windows host path; it is converted inside the distribution.'
-    : `The model-facing shell tool runs ${id === 'auto' ? 'the DSH default shell' : selection.selected.label ?? id} (${dialect} syntax).`
+    : `The model-facing shell tool keeps the official name bash but runs ${selection.selected.label ?? id} (${dialect} syntax). Write ${selection.selected.shell ?? dialect} syntax inside command.`
   ctx.effect(() => ctx.systemPrompt.section({
     name: 'shell:selected-runtime',
     order: 90,
