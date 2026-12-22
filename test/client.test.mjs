@@ -88,12 +88,9 @@ test('the client registers on the bundle detail page while the host serves it', 
       },
     },
     slots: {
-      inject: (name, register) => {
-        assert.equal(name, 'plugins.bundle.config')
-        return register()
-      },
+      inject: (_name, register) => register(),
       register: (options, component) => {
-        registration = { options, component }
+        if (options.name === 'plugins.bundle.config') registration = { options, component }
         return () => {}
       },
     },
@@ -156,7 +153,7 @@ test('a rejected save reloads the latest configuration so a fresh selection can 
       describe: () => ({ subscribe() {}, getSnapshot: () => ({ view: { namespaces: [{ ns: 'dsh-shell', schema }] } }) }),
       whileServed: (_entries, register) => register(),
     },
-    slots: { inject: (_slot, register) => register(), register: (_options, value) => { component = value } },
+    slots: { inject: (_slot, register) => register(), register: (options, value) => { if (options.name === 'plugins.bundle.config') component = value } },
     effect: register => register(),
   })
   function render() {
@@ -206,7 +203,7 @@ test('the shell list hides family aliases and keeps a saved alias visible', () =
         describe: () => ({ subscribe() {}, getSnapshot: () => ({ view: { namespaces: [{ ns: 'dsh-shell', schema }] } }) }),
         whileServed: (_entries, register) => register(),
       },
-      slots: { inject: (_slot, register) => register(), register: (_options, value) => { component = value } },
+      slots: { inject: (_slot, register) => register(), register: (options, value) => { if (options.name === 'plugins.bundle.config') component = value } },
       effect: (register) => register(),
     })
     const tree = component()
@@ -250,7 +247,7 @@ test('the list starts with common shells and keeps a rare saved shell visible', 
         describe: () => ({ subscribe() {}, getSnapshot: () => ({ view: { namespaces: [{ ns: 'dsh-shell', schema }] } }) }),
         whileServed: (_entries, register) => register(),
       },
-      slots: { inject: (_slot, register) => register(), register: (_options, value) => { component = value } },
+      slots: { inject: (_slot, register) => register(), register: (options, value) => { if (options.name === 'plugins.bundle.config') component = value } },
       effect: (register) => register(),
     })
     return component()
@@ -290,7 +287,7 @@ test('the list starts with common shells and keeps a rare saved shell visible', 
       describe: () => ({ subscribe() {}, getSnapshot: () => ({ view: { namespaces: [{ ns: 'dsh-shell', schema }] } }) }),
       whileServed: (_entries, register) => register(),
     },
-    slots: { inject: (_slot, register) => register(), register: (_options, value) => { component = value } },
+    slots: { inject: (_slot, register) => register(), register: (options, value) => { if (options.name === 'plugins.bundle.config') component = value } },
     effect: (register) => register(),
   })
   const collapsedWithDraft = component()
@@ -323,7 +320,7 @@ test('a removed saved WSL distribution falls back to the first available choice 
       describe: () => ({ subscribe() {}, getSnapshot: () => ({ view: { namespaces: [{ ns: 'dsh-shell', schema }] } }) }),
       whileServed: (_entries, register) => register(),
     },
-    slots: { inject: (_slot, register) => register(), register: (_options, value) => { component = value } },
+    slots: { inject: (_slot, register) => register(), register: (options, value) => { if (options.name === 'plugins.bundle.config') component = value } },
     effect: (register) => register(),
   })
   const tree = component()
