@@ -1,0 +1,125 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import {
+  createGithubUpdateChecker, GithubUpdateError, installedVersion, registerGithubUpdateRoute,
+} from '../github-update.mjs'
+
+const SHA = 'a'.repeat(40)
+const manifest = Buffer.from(JSON.stringify({ name: 'dsh-shell', version: '0.6.0' })).toString('base64')
+
+function stubFetch(handlers, calls = []) {
+  return async (url, init) => {
+    calls.push({ url, init })
+    for (const [match, answer] of handlers) if (String(url).includes(match)) return answer()
+    throw new Error(`unexpected URL ${url}`)
+  }
+}
+
+function response(body, status = 200) {
+  return { ok: status >= 200 && status < 300, status, json: async () => body }
+}
+
+test('the checker reads the main commit and its package.json version', async () => {
+  const calls = []
+  const checker = createGithubUpdateChecker({
+    fetch: stubFetch([
+      ['/commits/main', () => response({ sha: SHA, html_url: 'https://example/commit', commit: { committer: { date: '2026-12-22T00:00:00Z' } } })],
+      ['/contents/package.json', () => response({ encoding: 'base64', content: manifest })],
+    ], calls),
+    now: () => 1_000_000,
+  })
+  const info = await checker.check()
+  assert.equal(info.commit, SHA)
+  assert.equal(info.spec, `github:Luca4Don3/dsh-shell#${SHA}`)
+  assert.equal(info.version, '0.6.0')
+  assert.equal(info.packageName, 'dsh-shell')
+  assert.equal(info.commitUrl, 'https://example/commit')
+  assert.equal(info.checkedAt, '1970-01-01T00:16:40.000Z')
+  assert.equal(calls.length, 2)
+  assert.equal(calls[0].init.headers['user-agent'], 'dsh-shell-update-check')
+})
+
+test('the checker refuses another package name and a malformed version', async () => {
+  for (const body of [{ name: 'other', version: '1.0.0' }, { name: 'dsh-shell', version: 'bad' }]) {
+    const checker = createGithubUpdateChecker({
+      fetch: stubFetch([
+        ['/commits/main', () => response({ sha: SHA })],
+        ['/contents/package.json', () => response({ encoding: 'base64', content: Buffer.from(JSON.stringify(body)).toString('base64') })],
+      ]),
+    })
+    await assert.rejects(checker.check(), (error) => error instanceof GithubUpdateError
+      && error.code === 'invalid_manifest')
+  }
+})
+
+test('the checker reports GitHub failures as typed network errors', async () => {
+  const checker = createGithubUpdateChecker({
+    fetch: async () => response({}, 403),
+  })
+  await assert.rejects(checker.check(), (error) => error instanceof GithubUpdateError && error.code === 'rate_limited')
+})
+
+test('the checker caches for the TTL and force bypasses the cache', async () => {
+  let commits = 0
+  const fetchImpl = stubFetch([
+    ['/commits/main', () => { commits += 1; return response({ sha: SHA }) }],
+    ['/contents/package.json', () => response({ encoding: 'base64', content: manifest })],
+  ])
+  let now = 1
+  const checker = createGithubUpdateChecker({ fetch: fetchImpl, now: () => now, cacheTtlMs: 60_000 })
+  await checker.check()
+  now += 1_000
+  await checker.check()
+  assert.equal(commits, 1)
+  await checker.check({ force: true })
+  assert.equal(commits, 2)
+})
+
+test('the installed version comes from the loaded manifest', () => {
+  assert.match(installedVersion() ?? '', /^\d+\.\d+\.\d+/)
+})
+
+function stubResponse() {
+  const answer = { statusCode: 200, headers: {}, body: '' }
+  return { answer, res: {
+    writeHead(status, headers) { answer.statusCode = status; answer.headers = headers },
+    end(body) { answer.body = body },
+  } }
+}
+
+test('the route answers with the latest version and the installed one', async () => {
+  const registered = []
+  const ctx = {
+    webServer: { register(route) { registered.push(route); return () => {} } },
+    get() { return undefined },
+  }
+  const checker = createGithubUpdateChecker({
+    fetch: stubFetch([
+      ['/commits/main', () => response({ sha: SHA })],
+      ['/contents/package.json', () => response({ encoding: 'base64', content: manifest })],
+    ]),
+  })
+  registerGithubUpdateRoute(ctx, checker)
+  assert.equal(registered.length, 1)
+  assert.equal(registered[0].path, '/api/dsh-shell/github-update')
+  const { answer, res } = stubResponse()
+  await registered[0].handler({ method: 'GET', headers: {} }, res)
+  const body = JSON.parse(answer.body)
+  assert.equal(answer.statusCode, 200)
+  assert.equal(body.version, '0.6.0')
+  assert.equal(body.installed, installedVersion())
+  assert.equal(answer.headers['cache-control'], 'no-store')
+})
+
+test('the route rejects non-GET requests and reports a failed check', async () => {
+  const registered = []
+  const ctx = { webServer: { register(route) { registered.push(route); return () => {} } }, get() { return undefined } }
+  registerGithubUpdateRoute(ctx, { check: async () => { throw new Error('down') } })
+  const { answer, res } = stubResponse()
+  await registered[0].handler({ method: 'POST', headers: {} }, res)
+  assert.equal(answer.statusCode, 405)
+  const failed = stubResponse()
+  await registered[0].handler({ method: 'GET', headers: {} }, failed.res)
+  assert.equal(failed.answer.statusCode, 502)
+  assert.equal(JSON.parse(failed.answer.body).error, 'down')
+})

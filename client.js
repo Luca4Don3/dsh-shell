@@ -42,6 +42,26 @@ window.__ModuleLoader__.load({
       saved: 'Saved. Restart DSH and start a new session to use this shell.',
       reloaded: 'The selection was rejected. Settings were reloaded; select again and retry.',
       failed: 'The selection could not be saved. Check the current profile and try again.',
+      updateTitle: 'GitHub version',
+      updateDesc: 'Checks the latest version and commit on GitHub main. The DSH plugin manager runs the update and briefly stops and reloads the plugin.',
+      updateCurrent: 'Installed version',
+      updateLatest: 'Latest version',
+      updateCommit: 'Latest commit',
+      updateCheck: 'Check for updates',
+      updateChecking: 'Checking…',
+      updateNow: 'Update now',
+      updateConfirm: 'Confirm update',
+      updateCancel: 'Cancel',
+      updateBusy: 'Updating…',
+      updateUpToDate: 'Already up to date',
+      updateAvailable: 'A newer version is available on GitHub main.',
+      updateConfirmHint: 'Install {version} from GitHub main? The DSH plugin manager replaces the installed copy.',
+      updateApplied: 'Update installed and hot-reloaded.',
+      updateRestart: 'Update installed; restart DSH to use it.',
+      updateDone: 'Update installed.',
+      updateFailed: 'The update failed.',
+      updateUnknown: 'Unknown',
+      updateUnavailable: 'Cannot reach the host to check GitHub.',
     }
     const zh = {
       title: 'Shell 环境',
@@ -72,6 +92,26 @@ window.__ModuleLoader__.load({
       saved: '已保存。重启 DSH 并新建会话后使用所选 Shell。',
       reloaded: '保存未被接受，已重新读取配置。请重新选择后重试。',
       failed: '未能保存选择。请检查当前 profile 后重试。',
+      updateTitle: 'GitHub 版本',
+      updateDesc: '从 GitHub main 检查最新版本与提交。更新由 DSH 插件管理器执行，会短暂停止并重新加载插件。',
+      updateCurrent: '当前版本',
+      updateLatest: '最新版本',
+      updateCommit: '最新提交',
+      updateCheck: '检查更新',
+      updateChecking: '检查中…',
+      updateNow: '立即更新',
+      updateConfirm: '确认更新',
+      updateCancel: '取消',
+      updateBusy: '更新中…',
+      updateUpToDate: '已是最新版本',
+      updateAvailable: 'GitHub main 有更新的版本。',
+      updateConfirmHint: '从 GitHub main 安装 {version}？DSH 插件管理器会替换当前安装的副本。',
+      updateApplied: '更新已安装并热重载。',
+      updateRestart: '更新已安装；重启 DSH 后生效。',
+      updateDone: '更新已安装。',
+      updateFailed: '更新失败。',
+      updateUnknown: '未知',
+      updateUnavailable: '无法连接宿主检查更新。',
     }
 
     // Dimensions and colors follow the official settings card
@@ -128,6 +168,10 @@ window.__ModuleLoader__.load({
 .ts-status[data-tone="error"] { color: var(--dsw-alias-label-error, var(--dsw-alias-state-error-primary)); }
 .ts-status[data-tone="muted"] { color: var(--dsw-alias-label-tertiary); }
 .ts-footnote { margin: 12px 0 0; font-size: 12px; line-height: 1.5; color: var(--dsw-alias-label-tertiary); }
+.ts-update-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; }
+.ts-panel > * + .ts-update-row { border-top: 0.5px solid var(--dsw-alias-border-l2); }
+.ts-update-value { font-size: 12px; line-height: 1.5; color: var(--dsw-alias-label-tertiary); font-variant-numeric: tabular-nums; }
+.ts-update-link { color: inherit; text-decoration: underline; }
 `
 
     function ensureStyles() {
@@ -204,7 +248,121 @@ window.__ModuleLoader__.load({
           ? [] : [{ op: 'set', path: [field], value }])
     }
 
-    const inject = ['slots', 'configForms', 'locale']
+    const inject = ['slots', 'configForms', 'locale', 'remote.pluginManager']
+
+    /** 版本号比较：核心数字段优先，稳定版高于同号预发布版。 */
+    function compareVersions(a, b) {
+      const parse = (value) => {
+        const [core, pre] = String(value).split('-', 2)
+        return { core: core.split('.').map((part) => Number.parseInt(part, 10) || 0), pre }
+      }
+      const left = parse(a)
+      const right = parse(b)
+      for (let index = 0; index < 3; index += 1) {
+        const x = left.core[index] ?? 0
+        const y = right.core[index] ?? 0
+        if (x !== y) return x > y ? 1 : -1
+      }
+      if (left.pre === right.pre) return 0
+      if (left.pre === undefined) return 1
+      if (right.pre === undefined) return -1
+      return left.pre > right.pre ? 1 : -1
+    }
+
+    /** 插件详情页的 GitHub 版本区域；只在该 bundle 的页面渲染。 */
+    function GithubUpdateSection(props) {
+      const t = props.t
+      const target = props.subject?.kind === 'bundle' && props.subject.pkg?.name === 'dsh-shell'
+      const [state, setState] = React.useState({
+        phase: 'loading', installed: undefined, latest: undefined, error: null, note: null, confirming: false,
+      })
+      const patch = (next) => setState((current) => ({ ...current, ...next }))
+
+      const check = React.useCallback(async (isCancelled = () => false) => {
+        if (!target) return
+        patch({ phase: 'checking', error: null, note: null, confirming: false })
+        let latest
+        try {
+          if (typeof fetch !== 'function') throw new Error('fetch unavailable')
+          const response = await fetch('/api/dsh-shell/github-update', { headers: { accept: 'application/json' } })
+          if (!response.ok) throw new Error('HTTP ' + response.status)
+          const value = await response.json()
+          if (!value || typeof value.version !== 'string' || typeof value.spec !== 'string' || typeof value.commit !== 'string') throw new Error('invalid response')
+          latest = value
+        } catch (error) {
+          if (isCancelled()) return
+          props.log?.('github update check failed', error)
+          patch({ phase: 'ready', installed: undefined, latest: undefined, error: t('updateUnavailable') })
+          return
+        }
+        if (isCancelled()) return
+        patch({ phase: 'ready', installed: typeof latest.installed === 'string' ? latest.installed : undefined, latest, error: null })
+      }, [props, t, target])
+
+      React.useEffect(() => {
+        if (!target) return undefined
+        let cancelled = false
+        void check(() => cancelled)
+        return () => { cancelled = true }
+      }, [target])
+
+      if (!target) return null
+      const installed = state.installed
+      const latest = state.latest
+      const available = installed !== undefined && latest !== undefined && compareVersions(latest.version, installed) > 0
+      const busy = state.phase === 'loading' || state.phase === 'checking' || state.phase === 'updating'
+      const update = async () => {
+        if (!available || state.confirming !== true || typeof props.applyUpdate !== 'function') return
+        patch({ phase: 'updating', error: null, note: null })
+        try {
+          const answer = await props.applyUpdate(latest.version, latest.spec)
+          if (!answer || answer.ok !== true) throw new Error(answer?.error?.message ?? 'update failed')
+          const application = answer.value?.application
+          patch({
+            phase: 'ready',
+            confirming: false,
+            note: application === 'applied' ? t('updateApplied')
+              : application === 'restart-required' ? t('updateRestart') : t('updateDone'),
+          })
+        } catch (error) {
+          props.log?.('pluginManager.update failed', error)
+          patch({ phase: 'ready', confirming: false, error: t('updateFailed') })
+        }
+      }
+
+      return h('section', { className: 'ts-section' },
+        h('h4', { className: 'ts-title' }, t('updateTitle')),
+        h('p', { className: 'ts-desc' }, t('updateDesc')),
+        h('div', { className: 'ts-panel' },
+          h('div', { className: 'ts-update-row' },
+            h('span', { className: 'ts-label' }, t('updateCurrent')),
+            h('span', { className: 'ts-update-value' }, installed ?? t('updateUnknown'))),
+          h('div', { className: 'ts-update-row' },
+            h('span', { className: 'ts-label' }, t('updateLatest')),
+            h('span', { className: 'ts-update-value' }, latest?.version ?? (busy ? t('updateChecking') : t('updateUnknown')))),
+          latest === undefined ? null : h('div', { className: 'ts-update-row' },
+            h('span', { className: 'ts-label' }, t('updateCommit')),
+            h('a', { className: 'ts-update-value ts-update-link', href: latest.commitUrl, target: '_blank', rel: 'noreferrer noopener' }, latest.commit.slice(0, 7)))),
+        h('div', { className: 'ts-actions' },
+          h(Button, { variant: 'outline', disabled: busy, onClick: () => void check() },
+            busy ? t('updateChecking') : t('updateCheck')),
+          available && state.confirming !== true
+            ? h(Button, { disabled: busy, onClick: () => patch({ confirming: true, note: null, error: null }) }, t('updateNow'))
+            : null,
+          state.confirming === true
+            ? h(Button, { disabled: busy, onClick: () => void update() }, busy ? t('updateBusy') : t('updateConfirm'))
+            : null,
+          state.confirming === true
+            ? h(Button, { variant: 'outline', disabled: busy, onClick: () => patch({ confirming: false }) }, t('updateCancel'))
+            : null,
+          state.error !== null ? h('span', { className: 'ts-status', 'data-tone': 'error', role: 'alert' }, state.error) : null,
+          state.note !== null ? h('span', { className: 'ts-status', 'data-tone': 'ok', role: 'status' }, state.note) : null),
+        state.confirming === true
+          ? h('p', { className: 'ts-hint' }, t('updateConfirmHint').replace('{version}', latest.version))
+          : h('p', { className: 'ts-hint' }, available ? t('updateAvailable')
+            : (state.phase === 'ready' && state.error === null ? t('updateUpToDate') : t('updateDesc'))),
+      )
+    }
 
     function apply(ctx) {
       const t = ctx.locale.bind(namespace)
@@ -422,6 +580,22 @@ window.__ModuleLoader__.load({
           key: 'dsh-shell',
           locale: namespace,
         }, ShellConfigPage))))
+
+      // 插件详情页的 GitHub 版本卡片；更新仍由 DSH 插件管理器执行。
+      ctx.effect(() => ctx.slots.inject('plugins.detail.section', () => ctx.slots.register({
+        name: 'plugins.detail.section',
+        id: 'dsh-shell-github-update',
+        order: 20,
+        locale: namespace,
+        inject: () => ({
+          applyUpdate: async (version, spec) => {
+            const manager = ctx.remote?.pluginManager
+            if (manager === undefined || typeof manager.updateBundle !== 'function') throw new Error('pluginManager unavailable')
+            return await manager.updateBundle('dsh-shell', version, { spec })
+          },
+          log: (label, error) => console.error('[dsh-shell]', label, error),
+        }),
+      }, GithubUpdateSection)))
     }
 
     return { apply, inject, choices, options, operations }

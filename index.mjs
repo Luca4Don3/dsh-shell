@@ -3,6 +3,7 @@ import z from '@deepseek-ai/schemastery'
 import { detectInstalledShells, listedInstallations, preferInstallations, resolveSelection } from './selection.mjs'
 import { installPresetSelection } from './preset.mjs'
 import { terminalStatePath, writeTerminalState } from './posix-terminal.mjs'
+import { registerGithubUpdateRoute } from './github-update.mjs'
 import { LIVE_SHELLS, registerLiveRoutes } from './live.mjs'
 
 export const name = 'dsh-shell'
@@ -133,11 +134,11 @@ class ShellSelection extends Service {
 export function apply(ctx, config) {
   installPresetSelection(ctx)
   const selection = new ShellSelection(ctx, config)
-  if (selection.live) {
-    ctx.inject(['webServer'], webCtx => {
-      webCtx.effect(() => registerLiveRoutes(webCtx, selection))
-    })
-  }
+  ctx.inject(['webServer'], webCtx => {
+    // 插件页的 GitHub 版本检查与启动模式无关；只有 Live 切换才额外挂载选择路由。
+    webCtx.effect(() => registerGithubUpdateRoute(webCtx))
+    if (selection.live) webCtx.effect(() => registerLiveRoutes(webCtx, selection))
+  })
   for (const message of detectionWarnings) ctx.logger.warn(message)
   ctx.logger.info(`available agent shells: ${selection.available.map(item => item.id).join(', ')}`)
   // Native presets and tools already supply their official guidance.
