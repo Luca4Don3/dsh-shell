@@ -88,6 +88,7 @@ The `github:` spec downloads over HTTPS from codeload.github.com; an npm mirror 
 - v0.4.0 merges the previous runtime shell switching into Auto and removes the extra dropdown option. Auto is now the default entry: Settings keeps a current-shell picker, one-shot commands and newly opened terminals follow it, and existing persistent terminals keep their shell. The selected executor is now a managed Loader entry (`dsh-shell/shell`) instead of a child mounted by the assembly. Preset rows still loaded dsh-shell modules at this point, so in-package version updates still reported HMR `unmanaged-plugin`; v0.5.0 removes that blocker. Default remains startup-only.
 - v0.4.1 keeps runtime behavior unchanged and records the first hot-update validation for the Loader-managed executor path.
 - v0.6.3 is a release-only bump used to verify the detail page's "Update now" path against GitHub main end to end.
+- v0.6.5 is a release-only bump used to verify the detail page's "Update now" path on 0.6.4.
 - v0.6.4 fixes the client update call: both `remote` and `remote.pluginManager` are required injections; without the outer `remote` the host refuses access with cannot get property "remote" without inject.
 - v0.6.2 shows the host's actual reason when an update fails, separating a rejected target, a network failure and a profile lock conflict.
 - v0.6.1 shows "Already up to date" only briefly after a manual "Check for updates"; the automatic check on page open no longer keeps that line visible.
