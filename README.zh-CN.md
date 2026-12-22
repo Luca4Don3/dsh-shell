@@ -84,6 +84,7 @@ dsh plugin --profile web add /absolute/path/to/dsh-shell
 - v0.3.24 让新开终端跟随 Live 选择：终端后端在 spawn 时重新读取 `ShellSelection.current()`，按新 Shell 重新计算登录环境继承；已有持久终端保持原 Shell。已在 rc.3/rc.4 上验证：host 42/43、差分 6/6、全量单测 166/195 通过（29 项按声明跳过）。
 - v0.4.0 将之前的运行时 Shell 切换并入 Auto，并移除额外的下拉选项。Auto 成为默认入口：设置页保留“当前 Shell”选择器，一次性命令和新开终端跟随它，已有持久终端保持原 Shell。选定执行器现在是由 Loader 管理的 `dsh-shell/shell` 条目，不再由 assembly 动态挂载子插件。预设行此时仍加载 dsh-shell 模块，因此包内版本更新依然会触发 HMR `unmanaged-plugin`；该阻塞在 v0.5.0 移除。Default 仍为启动时官方直通。
 - v0.4.1 保持运行时行为不变，记录 Loader 管理执行器路径的首次热更新验证。
+- v0.6.2 更新失败时在插件页显示宿主返回的具体原因，便于区分参数拒绝、网络失败与 profile 锁冲突。
 - v0.6.1 只在手动点击「检查更新」后短暂显示「已是最新版本」，页面打开时的自动检查不再常驻该提示。
 - v0.6.0 在插件详情页加入「GitHub 版本」区域：只读检查 GitHub main 的最新提交与该提交的 `package.json`，显示当前版本、最新版本与最新提交；更新由 DSH 插件管理器的 `updateBundle` 执行，不绕过 pnpm 改写 profile。检查路由为 `/api/dsh-shell/github-update`，带同源校验与 5 分钟缓存。
 - v0.5.0 移除预设行的 dsh-shell 模块，Auto/Manual 只注入官方行的运行时配置：终端后端仍是官方 `@deepseek-ai/dsh-terminal-bash`，`shellPath` 指向随包发布的 POSIX 引导脚本，由它读取主插件维护的当前 Shell；bash 用官方 rcfile 协议，zsh 用 `ZDOTDIR` 安装同一套 `dsh> ` 与 OSC 133 完成标记协议；持久工具仍是官方模块，只在描述为官方原文时改写。预设树不在 profile Loader 条目树中，之前任何由预设行加载的包内模块变化都无法被 HMR 替换；现在所有已加载模块都在 `dsh-shell`、`selected-shell`、`shell-executor` 三个顶层条目的模块图中，安装新版本无需重启。首次从 0.4.x 升级仍需重启一次，因为运行中的 0.4.x 预设行仍引用旧的适配器模块。代价：一次性工具保持官方名称 `bash`；Windows 仍使用适配器模块，包内更新仍需重启。

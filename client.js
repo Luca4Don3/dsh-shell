@@ -341,7 +341,9 @@ window.__ModuleLoader__.load({
           })
         } catch (error) {
           props.log?.('pluginManager.update failed', error)
-          patch({ phase: 'ready', confirming: false, error: t('updateFailed') })
+          // 显示宿主返回的具体原因，便于区分锁冲突、网络失败与规格拒绝。
+          const detail = typeof error?.message === 'string' ? error.message.trim() : ''
+          patch({ phase: 'ready', confirming: false, error: `${t('updateFailed')}${detail === '' ? '' : ' ' + detail}`.slice(0, 300) })
         }
       }
 
