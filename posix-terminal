@@ -1,0 +1,31 @@
+#!/bin/sh
+# dsh-shell POSIX 终端引导脚本。
+# 官方 terminal-bash 把 PS1/PROMPT_COMMAND 作为环境变量交给子进程：bash 原生
+# 支持，zsh 只认 PS1、不认 PROMPT_COMMAND。这里读取主插件维护的当前 Shell，
+# 对 zsh 通过 ZDOTDIR 安装同一套提示符协议，其他 Shell 交给 DSH 的静默兜底。
+state=${1-}
+if [ -z "$state" ] || [ ! -r "$state" ]; then
+  printf 'dsh-shell: terminal shell state is unavailable: %s\n' "$state" >&2
+  exit 1
+fi
+IFS= read -r shell < "$state" || shell=
+if [ -z "$shell" ]; then
+  printf 'dsh-shell: terminal shell state is empty\n' >&2
+  exit 1
+fi
+startup=$(CDPATH= cd "$(dirname "$0")/zdotdir" && pwd) || exit 1
+case ${shell##*/} in
+  bash)
+    # 不读用户 profile，用 rcfile 安装官方提示符协议。
+    exec "$shell" --noprofile --rcfile "$startup/bashrc" -i
+    ;;
+  zsh)
+    ZDOTDIR=$startup
+    export ZDOTDIR
+    exec "$shell" -l -i
+    ;;
+  *)
+    # POSIX 兼容 Shell 的 PS1 支持因实现而异；就绪由 DSH 的静默兜底判定。
+    exec "$shell" -l -i
+    ;;
+esac

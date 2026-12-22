@@ -4,13 +4,13 @@
 
 [English](README.md) | 中文
 
-在 DSH 界面选择模型命令与 `minimal` 持久终端使用的 Shell。v0.4.1 支持 DSH `0.2.2-rc.1` 至 `0.2.2-rc.5`、`0.2.3-alpha.2` 至 `0.2.3-alpha.4`、以及 `0.3.0-alpha.1` 至 `0.3.0-rc.4`。安装器按顶层 `engines.dsh` 中列出的精确版本校验。
+在 DSH 界面选择模型命令与 `minimal` 持久终端使用的 Shell。v0.5.0 支持 DSH `0.2.2-rc.1` 至 `0.2.2-rc.5`、`0.2.3-alpha.2` 至 `0.2.3-alpha.4`、以及 `0.3.0-alpha.1` 至 `0.3.0-rc.4`。安装器按顶层 `engines.dsh` 中列出的精确版本校验。
 
 ## 模式
 
 | 选择 | 行为 |
 | --- | --- |
-| `auto` | 默认行为：保留 dsh-shell 现有执行器、启动方式和导出环境继承，并为一次性命令和新开终端启用 POSIX Shell 热切换。**不等于**原生透传。 |
+| `auto` | 默认行为：一次性命令保留导出环境继承并支持运行时 POSIX Shell 热切换，终端由随包引导脚本启动并跟随同一选择。**不等于**原生透传。 |
 | `default` | POSIX 直接装配 DSH 官方沙箱 Bash，Windows 直接装配官方 PowerShell；预设保留官方工具、Terminal Backend 和 Persistent Tool。 |
 | 检测到的 Shell／旧版类型名称 | 手动选择，继续使用既有适配器及启动规则，保留全部已支持类型。 |
 
@@ -40,9 +40,9 @@ Default 不创建 SelectedExecutor，不包装命令，不启动额外登录 She
 | 其他 POSIX | 先加载本机原 Shell，继承已导出的环境变量 |
 | Windows Bash | 通过能力检查后沿用 POSIX Bash 的加载规则，由登录配置决定是否 source `.bashrc` |
 
-Default 保留官方平台工具名称。手动模式的工具调用和审批记录使用同一个 Shell 名称，工具描述会提示对应语法。自定义预设可指向 `dsh-shell/tool-posix` 或 `dsh-shell/tool-windows`。
+Default 保留官方平台工具名称。Auto/Manual 的一次性工具也保持官方注册名（POSIX 为 `bash`，Windows 为 `pwsh`），实际执行的 Shell 由系统提示说明；运行时切换只影响执行，不改变注册名。自定义预设可显式指向 `dsh-shell/tool-posix`、`dsh-shell/terminal`、`dsh-shell/persistent` 或 `dsh-shell/tool-windows` 覆盖。
 
-`shellPath` 可在 profile patch 中覆盖已检测到的同类 Shell 路径。POSIX 下，相对路径以 DSH 启动时的工作目录解析。此项用于 WSL 以外的手动选择。模式只在启动时选择：保存后必须**完整重启 DSH 并新建会话**，不能复用旧会话或终端状态实现热切换。同一运行时以不同选择重新启用插件会明确报错，要求重启。
+`shellPath` 可在 profile patch 中覆盖已检测到的同类 Shell 路径。POSIX 下，相对路径以 DSH 启动时的工作目录解析。此项用于 WSL 以外的手动选择。启动模式只在启动时选择：保存后必须**完整重启 DSH 并新建会话**。Auto 额外提供「当前 Shell」运行时选择：切换后下一条一次性命令与新开终端跟随，已有持久终端保持原 Shell。同一运行时以不同启动选择重新启用插件会明确报错，要求重启。
 
 ## 安装
 
@@ -82,12 +82,14 @@ dsh plugin --profile web add /absolute/path/to/dsh-shell
 - v0.3.22 吸收第一批参考项目设计，运行时行为不变：新增中英文插件管理器元数据与原创图标，并加入发布包完整性校验（`npm run check`），在 `files` 漏掉导出或相对导入时让 CI 失败。热切换与 Windows 私有 Bash 工具仍处于设计阶段，记录在 [`docs/reference-designs.md`](docs/reference-designs.md)。
 - v0.3.23 新增可选的 POSIX Live 模式。选择 `live` 后以已安装的 bash 为初始 Shell，并保持 `bash` 工具名；设置页新增由 `/api/dsh-shell/live` 支持的热切换选择器，后续一次性命令无需重启即可改用其他 bash 兼容 Shell。首次切换到 live 仍需重启；持久终端保持启动时的 Shell；Windows 继续使用既有模式。已在 rc.3/rc.4 上验证：host 42/43、差分 6/6、全量单测 166/195 通过（29 项按声明跳过）；live 路由有独立测试。
 - v0.3.24 让新开终端跟随 Live 选择：终端后端在 spawn 时重新读取 `ShellSelection.current()`，按新 Shell 重新计算登录环境继承；已有持久终端保持原 Shell。已在 rc.3/rc.4 上验证：host 42/43、差分 6/6、全量单测 166/195 通过（29 项按声明跳过）。
-- v0.4.0 将之前的运行时 Shell 切换并入 Auto，并移除额外的下拉选项。Auto 成为默认入口：设置页保留“当前 Shell”选择器，一次性命令和新开终端跟随它，已有持久终端保持原 Shell。选定执行器现在是由 Loader 管理的 `dsh-shell/shell` 条目，不再由 assembly 动态挂载子插件，从而移除 Auto/Manual 插件热更新的 HMR `unmanaged-plugin` 阻塞；但从 0.3.x 首次升级仍需重启一次，因为运行中的 0.3.x assembly 子插件不在 Loader 条目树中。Default 仍为启动时官方直通。
+- v0.4.0 将之前的运行时 Shell 切换并入 Auto，并移除额外的下拉选项。Auto 成为默认入口：设置页保留“当前 Shell”选择器，一次性命令和新开终端跟随它，已有持久终端保持原 Shell。选定执行器现在是由 Loader 管理的 `dsh-shell/shell` 条目，不再由 assembly 动态挂载子插件。预设行此时仍加载 dsh-shell 模块，因此包内版本更新依然会触发 HMR `unmanaged-plugin`；该阻塞在 v0.5.0 移除。Default 仍为启动时官方直通。
 - v0.4.1 保持运行时行为不变，记录 Loader 管理执行器路径的首次热更新验证。
+- v0.5.0 移除预设行的 dsh-shell 模块，Auto/Manual 只注入官方行的运行时配置：终端后端仍是官方 `@deepseek-ai/dsh-terminal-bash`，`shellPath` 指向随包发布的 POSIX 引导脚本，由它读取主插件维护的当前 Shell；bash 用官方 rcfile 协议，zsh 用 `ZDOTDIR` 安装同一套 `dsh> ` 与 OSC 133 完成标记协议；持久工具仍是官方模块，只在描述为官方原文时改写。预设树不在 profile Loader 条目树中，之前任何由预设行加载的包内模块变化都无法被 HMR 替换；现在所有已加载模块都在 `dsh-shell`、`selected-shell`、`shell-executor` 三个顶层条目的模块图中，安装新版本无需重启。首次从 0.4.x 升级仍需重启一次，因为运行中的 0.4.x 预设行仍引用旧的适配器模块。代价：一次性工具保持官方名称 `bash`；Windows 仍使用适配器模块，包内更新仍需重启。
 - v0.3.3 修复 Auto/Manual 下的工具注册参数丢失：适配代理原先只转交 definition，会吞掉 DSH 0.2.2 的 `register(definition, { when })` 第二参数，导致按步骤的条件工具激活失效。现按原样透传全部尾随参数（含显式 undefined）。Default 模式完全绕过该代理，不受影响。
 - v0.3.4 修复 DSH `0.2.2-rc.1`／Cordis `4.1.0` 的配置事件兼容问题：新版通过首参传入作用域，不再绑定 `this`。预设监听器同时接受新旧调用方式，避免空值异常连带阻断其他插件和官方组件加载。终端与持久工具继承官方依赖声明，补齐新版工作目录服务；原生终端同时兼容新旧原始配置入口，保留作者指定的方言。不改写个人配置或自定义预设。
-- 保存配置不会热切换 Shell；Auto 模式请使用设置页的热切换选择器。启用、禁用、升级或回退组合包后都应重启。DSH rc.2 的可选插件失败不会必然使整个 GUI 退出；装配失败会报告错误，但本插件不强制终止应用。修复错误后才能继续运行命令。
-- 独立自定义预设不会自动适配；手动选择其他全局 Shell 时，其官方工具说明可能仍写 Bash，应主动使用适配器。Auto/Manual 的运行时预设视图会显示适配后的条目，官方配置编辑器持久化的仍是原始作者配置。
+- 保存配置不会热切换启动 Shell；Auto 模式请使用设置页的当前 Shell 选择器。POSIX 下启用、禁用或升级组合包由 Loader 热更新接管，无需重启；Windows 适配器、启动模式变更与官方 Executor 条目配置变更仍需完整重启。DSH rc.2 的可选插件失败不会必然使整个 GUI 退出；装配失败会报告错误，但本插件不强制终止应用。修复错误后才能继续运行命令。
+- 独立自定义预设不会自动适配；Auto/Manual 的一次性工具保持官方名称 `bash`，系统提示会说明实际执行的 Shell。自定义预设仍可显式指向适配器模块。官方配置编辑器持久化的仍是原始作者配置。
+- 官方 PTY 的就绪协议已用真实终端实测：bash 走官方 rcfile 注入，zsh 走 `ZDOTDIR` 注入同一套 `dsh> ` 与 OSC 133 完成标记；其他 POSIX Shell 依赖 DSH 的静默兜底（首条命令可能有约 3 秒延迟）。
 - 自定义 Executor 作用域（官方或 assembly 行上的 `isolate`／`intercept`／`inject`）以及被移入其他 loader 组的官方条目会明确报错。请保持官方条目与 `dsh-shell/assembly` 位于同一未修改作用域；移动它们会改变沙箱作用域语义。
 - 官方 Executor 条目保持禁用，实时修改其原始配置与切换模式一样，需完整重启后生效；Auto/Manual 的 volatile 热配置行为不变。
 - 已在 macOS 15+（arm64）配合完整提取的官方源码树验收：官方 Executor 以身份精确装配，Job／终端／持久注册与官方模块仅差适配行，真实沙箱／子进程／PTY 结果与官方基线一致。Windows／WSL 只有模拟平台下对真实官方模块的断言，没有 Windows 真机运行。

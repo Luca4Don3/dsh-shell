@@ -44,19 +44,29 @@ test('POSIX preset configuration stays identical and shipped loader contracts ar
   assert.equal(SelectedPreset[Symbol.for('preset-loader-marker')], true)
 })
 
-test('POSIX presets adapt nested Bash registrations without changing the authored configuration', () => {
+test('POSIX keeps shipped modules and injects terminal configuration without mutation', async () => {
+  const { terminalLauncher } = await import('../posix-terminal.mjs')
   const bash = { ...config, plugins: [config.plugins[0],
     { name: '@deepseek-ai/dsh-tool-bash', config: { timeoutMs: 1234 } },
+    { name: '@deepseek-ai/dsh-terminal-bash', config: { shellPath: '/bin/bash', shellArgs: ['--login'], rows: 20 } },
+    { name: '@deepseek-ai/dsh-tool-bash-persistent', config: { description: 'Own guide', timeoutMs: 654 } },
     { group: true, config: [{ name: '@deepseek-ai/dsh-tool-bash', disabled: true }] }] }
+  const before = structuredClone(bash)
   for (const platform of ['darwin', 'linux']) {
-    const result = adaptPresetConfig(bash, platform)
+    const result = adaptPresetConfig(bash, platform, { id: 'posix-zsh' }, { statePath: '/tmp/dsh-shell.state' })
+    // 工具行保持官方模块与作者配置，只有终端行被注入启动命令。
     assert.equal(result.plugins[0], bash.plugins[0])
-    assert.equal(result.plugins[1].name, 'dsh-shell/tool-posix')
-    assert.equal(result.plugins[1].config, bash.plugins[1].config)
-    assert.equal(result.plugins[2].config[0].name, 'dsh-shell/tool-posix')
-    assert.equal(result.plugins[2].config[0].disabled, true)
-    assert.equal(bash.plugins[1].name, '@deepseek-ai/dsh-tool-bash')
+    assert.equal(result.plugins[1], bash.plugins[1])
+    assert.equal(result.plugins[2].name, '@deepseek-ai/dsh-terminal-bash')
+    assert.equal(result.plugins[2].config.shellPath, terminalLauncher)
+    assert.deepEqual(result.plugins[2].config.shellArgs, ['/tmp/dsh-shell.state'])
+    assert.equal(result.plugins[2].config.shellDialect, undefined)
+    assert.equal(result.plugins[2].config.rows, 20)
+    assert.equal(result.plugins[3].name, '@deepseek-ai/dsh-tool-bash-persistent')
+    assert.equal(result.plugins[3].config.description, 'Own guide')
+    assert.equal(result.plugins[4], bash.plugins[4])
   }
+  assert.deepEqual(bash, before)
 })
 
 test('shipped preset patches add a dependency without replacing authored configs', () => {
@@ -97,7 +107,8 @@ test('manual minimal adaptation preserves user settings and child expressions wi
 
 test('the runtime hook targets only the four official carriers, never custom declarations', () => {
   let hook
-  const ctx = { shellSelection: { selected: { id: 'auto' } }, on(name, callback, options) {
+  const terminal = { statePath: '/tmp/dsh-shell.state' }
+  const ctx = { shellSelection: { selected: { id: 'auto' }, terminal }, on(name, callback, options) {
     assert.equal(name, 'internal/config'); assert.equal(options.global, true); hook = callback
   } }
   installPresetSelection(ctx)
@@ -105,24 +116,23 @@ test('the runtime hook targets only the four official carriers, never custom dec
   const carrier = id => ({ runtime: { callback: AgentPreset },
     entry: { options: { id, name: '@deepseek-ai/dsh-agent-preset', config } } })
   assert.equal(hook.call(carrier('custom'), config, () => config), config)
-  const changed = hook.call(carrier('preset-standard'), config, () => config)
-  // POSIX leaves this Windows-only fixture untouched; use a native-platform row.
   const fixture = { ...config, plugins: [{ name: process.platform === 'win32'
-    ? '@deepseek-ai/dsh-tool-pwsh' : '@deepseek-ai/dsh-tool-bash' }] }
+    ? '@deepseek-ai/dsh-tool-pwsh' : '@deepseek-ai/dsh-terminal-bash' }] }
   assert.notEqual(hook.call(carrier('preset-standard'), fixture, () => fixture), fixture)
   ctx.shellSelection.selected = { id: 'default' }
   assert.equal(hook.call(carrier('preset-minimal'), fixture, () => fixture), fixture)
   assert.equal(carrier('preset-standard').entry.options.config, config)
-  assert.equal(changed.id, config.id)
+  assert.equal(hook.call(carrier('preset-standard'), config, () => config).id, config.id)
 })
 
 test('新版配置事件通过显式作用域适配预设，不依赖 this', () => {
   let hook
-  const ctx = { shellSelection: { selected: { id: 'auto' } }, on(_name, callback) { hook = callback } }
+  const ctx = { shellSelection: { selected: { id: 'auto' }, terminal: { statePath: '/tmp/dsh-shell.state' } },
+    on(_name, callback) { hook = callback } }
   installPresetSelection(ctx)
   const AgentPreset = Object.getPrototypeOf(SelectedPreset)
   const fixture = { plugins: [{ name: process.platform === 'win32'
-    ? '@deepseek-ai/dsh-tool-pwsh' : '@deepseek-ai/dsh-tool-bash' }] }
+    ? '@deepseek-ai/dsh-tool-pwsh' : '@deepseek-ai/dsh-terminal-bash' }] }
   const before = structuredClone(fixture)
   for (const id of ['preset-standard', 'preset-ptc', 'preset-cordis', 'preset-minimal']) {
     const fiber = { runtime: { callback: AgentPreset },
@@ -132,7 +142,7 @@ test('新版配置事件通过显式作用域适配预设，不依赖 this', () 
     assert.equal(nextCalls, 1)
     assert.notEqual(changed, fixture)
     assert.equal(changed.plugins[0].name, process.platform === 'win32'
-      ? 'dsh-shell/tool-windows' : 'dsh-shell/tool-posix')
+      ? 'dsh-shell/tool-windows' : '@deepseek-ai/dsh-terminal-bash')
     assert.equal(fiber.entry.options.config, fixture)
     ctx.shellSelection.selected = { id: 'default' }
     assert.equal(hook.call(undefined, fiber, () => fixture), fixture)

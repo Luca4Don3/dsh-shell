@@ -22,6 +22,7 @@ if (official.skip) {
   const { SandboxBashExecutor } = await import('@deepseek-ai/dsh-bash-sandbox')
   const { SandboxPwshExecutor } = await import('@deepseek-ai/dsh-pwsh-sandbox')
   const Assembly = await import('../assembly.mjs')
+  const { terminalLauncher } = await import('../posix-terminal.mjs')
   const windows = process.platform === 'win32'
   const OfficialExecutor = windows ? SandboxPwshExecutor : SandboxBashExecutor
   const nativeId = windows ? 'pwsh-sandbox' : 'bash-sandbox'
@@ -430,7 +431,7 @@ if (official.skip) {
       st.after(() => harness.dispose())
       assert.notEqual(harness.ctx.get('shellSelection').selected.id, 'default')
       assert.equal(harness.sections.length, 1)
-      const expectedTool = windows ? 'dsh-shell/tool-windows' : 'dsh-shell/tool-posix'
+      const expectedTool = windows ? 'dsh-shell/tool-windows' : '@deepseek-ai/dsh-tool-bash'
       for (const row of harness.rows) {
         assert.deepEqual(harness.ctx.loader.resolve(row.id).options.config, row.config)
         const runtime = harness.registered.get(row.config.id)
@@ -442,17 +443,35 @@ if (official.skip) {
           assert.deepEqual(selectedTool.disabled, authoredTool.disabled)
           assert.deepEqual(selectedTool.config, authoredTool.config)
         }
+        if (!windows) {
+          // POSIX 热更新的前提：预设树里不再有任何 dsh-shell 模块。预设树不在
+          // profile Loader 条目树中，任何由它启动的模块都无法被 HMR 替换。
+          assert.ok(pluginRows(runtime.plugins).every(plugin => !String(plugin.name).startsWith('dsh-shell/')))
+        }
       }
       assert.deepEqual(harness.registered.get('user-owned'), harness.custom.config)
       const standard = harness.registered.get('standard')
       assert.equal(standard.description, 'User-owned standard preset metadata')
       assert.deepEqual(standard.plugins.at(-1), harness.rows[0].config.plugins.at(-1))
       const minimalRows = pluginRows(harness.registered.get('minimal').plugins)
-      const backendRows = minimalRows.filter(row => row.name === 'dsh-shell/terminal')
-      const persistentRows = minimalRows.filter(row => row.name === 'dsh-shell/persistent')
-      assert.equal(backendRows.length, 2)
-      assert.equal(persistentRows.length, 2)
-      assert.ok([...backendRows, ...persistentRows].every(row => row.config.timeoutMs === 300000))
+      if (windows) {
+        const backendRows = minimalRows.filter(row => row.name === 'dsh-shell/terminal')
+        const persistentRows = minimalRows.filter(row => row.name === 'dsh-shell/persistent')
+        assert.equal(backendRows.length, 2)
+        assert.equal(persistentRows.length, 2)
+        assert.ok([...backendRows, ...persistentRows].every(row => row.config.timeoutMs === 300000))
+      } else {
+        // POSIX 保持官方模块：终端行只接管启动命令，工具行原样。
+        const backendRows = minimalRows.filter(row => row.name === '@deepseek-ai/dsh-terminal-bash')
+        assert.equal(backendRows.length, 2)
+        for (const row of backendRows) {
+          assert.equal(row.config.shellPath, terminalLauncher)
+          assert.equal(row.config.shellArgs.length, 1)
+        }
+        const persistentRows = minimalRows.filter(row => row.name.includes('persistent'))
+        assert.equal(persistentRows.length, 2)
+        assert.ok(persistentRows.every(row => row.name.startsWith('@deepseek-ai/')))
+      }
       assert.deepEqual(minimalRows.find(row => row.id === 'persistent-shell').isolate, { terminals: true })
     })
   })
