@@ -364,38 +364,48 @@ window.__ModuleLoader__.load({
               : flash !== null ? { tone: 'muted', text: flash }
                 : null
 
+      const latestValue = h('span', { className: 'ts-update-value' },
+        latest?.version ?? (busy ? t('updateChecking') : t('updateUnknown')),
+        latest === undefined ? null : h('a', {
+          className: 'ts-update-link',
+          href: latest.commitUrl,
+          target: '_blank',
+          rel: 'noreferrer noopener',
+        }, ` (${latest.commit.slice(0, 7)})`))
+
+      const hintNode = hintText === null ? null : h('span', {
+        className: 'ts-status',
+        'data-tone': hintText.tone,
+        role: hintText.role ?? 'status',
+      }, hintText.text)
+
+      const actions = h('div', { className: 'ts-actions' },
+        h(Button, { variant: 'outline', disabled: busy, onClick: () => void check(undefined, true) },
+          busy ? t('updateChecking') : t('updateCheck')),
+        available && state.confirming !== true
+          ? h(Button, { variant: 'outline', disabled: busy, onClick: () => patch({ confirming: true, note: null, error: null }) }, t('updateNow'))
+          : null,
+        state.confirming === true
+          ? h(Button, { variant: 'outline', disabled: busy, onClick: () => void update() }, busy ? t('updateBusy') : t('updateConfirm'))
+          : null,
+        state.confirming === true
+          ? h(Button, { variant: 'outline', disabled: busy, onClick: () => patch({ confirming: false }) }, t('updateCancel'))
+          : null,
+        hintNode)
+
+      const rows = [
+        h('div', { className: 'ts-update-row' },
+          h('span', { className: 'ts-label' }, t('updateCurrent')),
+          h('span', { className: 'ts-update-value' }, installed ?? t('updateUnknown'))),
+        h('div', { className: 'ts-update-row' },
+          h('span', { className: 'ts-label' }, t('updateLatest')),
+          latestValue),
+      ]
+
       return h('section', { className: 'ts-section' },
         h('h4', { className: 'ts-title' }, t('updateTitle')),
         h('p', { className: 'ts-desc' }, t('updateDesc')),
-        h('div', { className: 'ts-panel' },
-          h('div', { className: 'ts-update-row' },
-            h('span', { className: 'ts-label' }, t('updateCurrent')),
-            h('span', { className: 'ts-update-value' }, installed ?? t('updateUnknown'))),
-          h('div', { className: 'ts-update-row' },
-            h('span', { className: 'ts-label' }, t('updateLatest')),
-            h('span', { className: 'ts-update-value' }, latest?.version ?? (busy ? t('updateChecking') : t('updateUnknown')))),
-          latest === undefined ? null : h('div', { className: 'ts-update-row' },
-            h('span', { className: 'ts-label' }, t('updateCommit')),
-            h('a', { className: 'ts-update-value ts-update-link', href: latest.commitUrl, target: '_blank', rel: 'noreferrer noopener' }, latest.commit.slice(0, 7)))),
-        h('div', { className: 'ts-actions' },
-          h(Button, { variant: 'outline', disabled: busy, onClick: () => void check(undefined, true) },
-            busy ? t('updateChecking') : t('updateCheck')),
-          available && state.confirming !== true
-            ? h(Button, { variant: 'outline', disabled: busy, onClick: () => patch({ confirming: true, note: null, error: null }) }, t('updateNow'))
-            : null,
-          state.confirming === true
-            ? h(Button, { variant: 'outline', disabled: busy, onClick: () => void update() }, busy ? t('updateBusy') : t('updateConfirm'))
-            : null,
-          state.confirming === true
-            ? h(Button, { variant: 'outline', disabled: busy, onClick: () => patch({ confirming: false }) }, t('updateCancel'))
-            : null,
-          // 所有更新提示统一放在按钮右侧，与失败原因同一位置。
-          hintText === null ? null : h('span', {
-            className: 'ts-status',
-            'data-tone': hintText.tone,
-            role: hintText.role ?? 'status',
-          }, hintText.text)),
-      )
+        h('div', { className: 'ts-panel' }, rows, actions))
     }
 
     function apply(ctx) {

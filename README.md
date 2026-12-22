@@ -91,6 +91,7 @@ The `github:` spec downloads over HTTPS from codeload.github.com; an npm mirror 
 - v0.6.5 is a release-only bump used to verify the detail page's "Update now" path on 0.6.4.
 - v0.6.7 is a release-only bump used to verify the post-update state on 0.6.6.
 - v0.6.9 is a release-only bump used to verify the single-executor update path on 0.6.8.
+- v0.6.11 folds the latest commit into the latest-version row (`0.6.11 (53db850)`), keeping two version rows and one final action row for buttons and messages.
 - v0.6.10 unifies the GitHub version card action row: check, update now, confirm and cancel share the outline style, and every message (up to date, update available, confirmation, done, failure reason) appears to the right of the buttons instead of a separate hint line.
 - v0.6.8 merges the two mutually exclusive `selected-shell` and `shell-executor` rows into a single assembly row that mounts the official executor or `dsh-shell/shell` by startup selection. This fixes duplicate `shell` service registration during plugin updates (service shell has been registered at <SandboxBashExecutor>).
 - v0.6.6 reads the update outcome from `updateBundle`'s `result` instead of the top level, so a failed update is no longer reported as installed; a successful update hides "Update now" immediately.
