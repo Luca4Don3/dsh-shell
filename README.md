@@ -4,7 +4,7 @@
 
 English | [中文](README.zh-CN.md)
 
-Selects the shell for DSH agent commands and the `minimal` persistent terminal. v0.5.0 supports DSH `0.2.2-rc.1` through `0.2.2-rc.5`, `0.2.3-alpha.2` through `0.2.3-alpha.4`, and `0.3.0-alpha.1` through `0.3.0-rc.4`. The installer checks the exact versions listed in `engines.dsh`.
+Selects the shell for DSH agent commands and the `minimal` persistent terminal. v0.6.14 supports DSH `0.2.2-rc.1` through `0.2.2-rc.5`, `0.2.3-alpha.2` through `0.2.3-alpha.4`, `0.3.0-alpha.1` through `0.3.0-rc.5`, and `0.4.0-alpha.1`. The installer checks the exact versions listed in `engines.dsh`.
 
 ## Modes
 
@@ -91,6 +91,7 @@ The `github:` spec downloads over HTTPS from codeload.github.com; an npm mirror 
 - v0.6.5 is a release-only bump used to verify the detail page's "Update now" path on 0.6.4.
 - v0.6.7 is a release-only bump used to verify the post-update state on 0.6.6.
 - v0.6.9 is a release-only bump used to verify the single-executor update path on 0.6.8.
+- v0.6.14 adds DSH `0.3.0-rc.5` (npm `next`) and `0.4.0-alpha.1` (npm `alpha`), and extends the Cordis, Loader and Schemastery peer ranges to cover `0.4.0-alpha.1`'s `~4.2.2-alpha.3` / `~1.2.2-alpha.3` / `~3.20.2-alpha.3` prereleases. `0.3.0-rc.5` mirrors `0.3.0-rc.4`'s omitted-description support in `dsh-tool-pwsh` (preserved by `tool-windows.mjs`); `0.4.0-alpha.1`'s `JobRegistry.detach()` / `attached` foreground jobs, parent-token sandbox escalation inheritance, multi-directory workspaces and two-column Plugin Manager slot contracts remain compatible without runtime changes (`client.js` keeps `remote.pluginManager` for `0.2.x`/`0.3.x` compatibility via Cordis P19).
 - v0.6.13 redesigns the GitHub version card on the plugin detail page: adds a status badge and repository link in the header, a version transition view (`vX → vY`) with a clickable commit chip, timestamp and commit summary row, a dedicated inline confirmation drawer with primary/outline button hierarchy, semantic feedback banners (success, restart-required warning, and full error details), and `?force=1` cache bypass on manual update checks.
 - v0.6.12 moves the action row outside the version panel, making it the bottom row of the card; messages stay to the right of the buttons.
 - v0.6.11 folds the latest commit into the latest-version row (`0.6.11 (53db850)`), keeping two version rows and one final action row for buttons and messages.
@@ -121,7 +122,7 @@ For rollback, first choose the previous Auto/manual selection, collect or cancel
 
 ## Verification
 
-CI runs the shell regression fixtures on macOS and Windows. The official-host matrix on Linux runs `npm run test:host` against DSH `0.2.2-rc.5`, `0.2.3-alpha.2` through `0.2.3-alpha.4`, `0.3.0-alpha.1` and `0.3.0-rc.1` through `0.3.0-rc.4` to verify linked installation, approval names, and assembly. To run the full suite with real process, sandbox and PTY checks, use:
+CI runs the shell regression fixtures on macOS and Windows. The official-host matrix on Linux runs `npm run test:host` against DSH `0.2.2-rc.5`, `0.2.3-alpha.2` through `0.2.3-alpha.4`, `0.3.0-alpha.1`, `0.3.0-rc.1` through `0.3.0-rc.5`, and `0.4.0-alpha.1` to verify linked installation, approval names, and assembly. To run the full suite with real process, sandbox and PTY checks, use:
 
 ```sh
 DSH_OFFICIAL_ROOT=/absolute/path/to/isolated/dsh npm run test:native
