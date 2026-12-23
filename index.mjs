@@ -24,6 +24,7 @@ function distributionLabel(item) {
 export function createConfig(schema, shells = listedShells, distributions = wslDistributions) {
   return schema.object({
     shell: schema.union(['auto', schema.const('default').description('Default · DSH native passthrough'),
+      schema.const('live').description('live · legacy alias for Auto'),
       ...shells.map(item => schema.const(item.id).description(item.label ?? item.id)),
       ...[...new Set(shells.map(item => item.shell).filter(Boolean))]
         .map(shell => schema.const(shell).description(`${shell} · default installation (legacy)`)),
@@ -46,8 +47,10 @@ function current(value) {
 const startupSelections = globalThis[Symbol.for('dsh-shell.startupSelections')] ??= new WeakMap()
 class ShellSelection extends Service {
   constructor(ctx, config) {
+    const rawShell = current(config.shell) ?? 'auto'
     const input = {
-      shell: current(config.shell) ?? 'auto',
+      // v0.3.23/v0.3.24 的 live 模式已在 v0.4.0 并入 auto，保留兼容映射。
+      shell: rawShell === 'live' ? 'auto' : rawShell,
       shellPath: current(config.shellPath) ?? undefined,
       wslDistribution: current(config.wslDistribution) ?? undefined,
     }

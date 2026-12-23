@@ -4,7 +4,7 @@
 
 [English](README.md) | 中文
 
-在 DSH 界面选择模型命令与 `minimal` 持久终端使用的 Shell。v0.6.14 支持 DSH `0.2.2-rc.1` 至 `0.2.2-rc.5`、`0.2.3-alpha.2` 至 `0.2.3-alpha.4`、`0.3.0-alpha.1` 至 `0.3.0-rc.5`，以及 `0.4.0-alpha.1`。安装器按顶层 `engines.dsh` 中列出的精确版本校验。
+在 DSH 界面选择模型命令与 `minimal` 持久终端使用的 Shell。v0.6.15 支持 DSH `0.2.2-rc.1` 至 `0.2.2-rc.5`、`0.2.3-alpha.2` 至 `0.2.3-alpha.4`、`0.3.0-alpha.1` 至 `0.3.0-rc.5`，以及 `0.4.0-alpha.1`。安装器按顶层 `engines.dsh` 中列出的精确版本校验。
 
 ## 模式
 
@@ -88,6 +88,7 @@ dsh plugin --profile web add /absolute/path/to/dsh-shell
 - v0.6.5 仅版本发布，用于在 0.6.4 上验证插件页「立即更新」完整路径。
 - v0.6.7 仅版本发布，用于在 0.6.6 上验证「立即更新」成功后的状态刷新。
 - v0.6.9 仅版本发布，用于在 0.6.8 上验证单条目更新流程不再重复注册 shell 服务。
+- v0.6.15 全面加固前后向兼容：将 Cordis／Loader／Schemastery 的预发布 peer 范围放宽为 `~4.2.0-alpha.1`／`~1.2.0-alpha.1`／`~3.20.0-alpha.1` 以覆盖 `0.2.3-alpha.3` 至 `0.3.0-alpha.1`；在 `dsh.client.inject` 显式声明 `@deepseek-ai/dsh-api-remotes`；`client.js` 顶层不再强依赖 `remote.pluginManager`（改为按需可选注入，避免裁剪 profile 下阻塞 Shell 配置页），并自动探测宿主代际在 Cordis 4.2.2+ 使用 `remote:pluginManager`、旧宿主使用 `remote.pluginManager`；兼容映射 `v0.3.23`/`v0.3.24` 遗留的 `shell: 'live'` 配置至 `auto`；新增基于真实 Cordis 运行时的 `test/native-client.test.mjs` 纳入 CI host 矩阵。注：GitHub `spec` 热更新需要 DSH `0.2.2-rc.2` 及以上版本（`0.2.2-rc.1` 仅支持版本检查，更新需通过 CLI 或手动重装）。
 - v0.6.14 适配 DSH `0.3.0-rc.5`（npm `next`）与 `0.4.0-alpha.1`（npm `alpha`），并把 Cordis、Loader 与 Schemastery 的 peer 范围扩展至覆盖 `0.4.0-alpha.1` 的 `~4.2.2-alpha.3`／`~1.2.2-alpha.3`／`~3.20.2-alpha.3` 预发布版。`0.3.0-rc.5` 在 `dsh-tool-pwsh` 中对齐了省略 `description` 兼容（`tool-windows.mjs` 展开拷贝原样保留）；`0.4.0-alpha.1` 的 `JobRegistry.detach()` 与前台 `attached` 任务、父级沙箱提权继承、多目录工作区及双栏插件管理页插槽契约均无需改运行时代码（`client.js` 暂保留 `remote.pluginManager` 以借助 Cordis P19 兼容层同时支持 `0.2.x`/`0.3.x`）。
 - v0.6.13 重新设计插件详情页的「GitHub 版本」卡片：标题栏加入状态徽标与仓库链接，版本面板展示 `vX → vY` 升级对比、可点击 commit 胶囊、提交时间与最新提交摘要，确认更新收进面板内独立确认区并恢复主/次按钮层级，状态与失败详情使用独立提示条展示，手动点击「检查更新」时通过 `?force=1` 绕过 5 分钟缓存。
 - v0.6.12 把操作按钮行移到版本面板之外，作为卡片最下面一行；提示仍在按钮右侧。

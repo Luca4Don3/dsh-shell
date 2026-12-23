@@ -68,6 +68,18 @@ test('auto keeps the shipped one-shot path on a POSIX host', { skip: process.pla
   assert.equal(selection.dialect, 'bash')
 })
 
+test('legacy shell: "live" from v0.3.23/v0.3.24 maps cleanly to auto', () => {
+  assert.deepEqual(resolveSelection({ shell: 'live' }, 'win32', {}, []), { id: 'auto', dialect: 'pwsh' })
+  if (process.platform !== 'win32') {
+    const selection = resolveSelection({ shell: 'live' }, 'darwin', {}, [])
+    assert.equal(selection.id, 'auto')
+    assert.equal(selection.shell, 'bash')
+    assert.equal(selection.dialect, 'bash')
+  }
+  assert.throws(() => resolveSelection({ shell: 'live', shellPath: '/bin/zsh' }, 'darwin'), /shellPath requires/)
+  assert.throws(() => resolveSelection({ shell: 'live', wslDistribution: 'Debian' }, 'win32'), /requires wsl/)
+})
+
 test('POSIX selection survives a missing passwd record when SHELL is unset', { skip: process.platform === 'win32' }, t => {
   const lookup = t.mock.method(os, 'userInfo', () => {
     throw Object.assign(new Error('uv_os_get_passwd returned ENOENT'), { code: 'ERR_SYSTEM_ERROR' })

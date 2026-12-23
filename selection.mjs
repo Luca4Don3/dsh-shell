@@ -288,7 +288,8 @@ export function listedInstallations(installed) {
 }
 
 export function resolveSelection(config, platform = process.platform, env = process.env, installedShells, report) {
-  const requested = config.shell ?? 'auto'
+  const rawRequested = config.shell ?? 'auto'
+  const requested = rawRequested === 'live' ? 'auto' : rawRequested
   if (['auto', 'default'].includes(requested) && config.shellPath) throw new Error('dsh-shell: shellPath requires an explicit shell selection')
   if (requested !== 'wsl' && config.wslDistribution) throw new Error('dsh-shell: wslDistribution requires wsl')
   if (requested === 'wsl' && config.shellPath) throw new Error('dsh-shell: shellPath is not supported for wsl')

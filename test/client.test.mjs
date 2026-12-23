@@ -579,3 +579,90 @@ test('the GitHub update section shows server error details and restart-required 
   assert.equal(warnBanner.props['data-tone'], 'warn')
   assert.equal(textOf(warnBanner), 'updateRestart')
 })
+
+test('client top-level inject does not require remote.pluginManager and adapts colon vs dot associate keys', () => {
+  assert.deepEqual(Array.from(client.inject), ['slots', 'configForms', 'locale'])
+  assert.equal(client.pluginManagerServiceKey({ reflect: { props: { 'remote:settings': { type: 'service' } } } }), 'remote:pluginManager')
+  assert.equal(client.pluginManagerServiceKey({ reflect: { props: { 'remote.settings': { type: 'service' } } } }), 'remote.pluginManager')
+  assert.equal(client.pluginManagerServiceKey({}), 'remote.pluginManager')
+
+  for (const [props, expectedKey] of [
+    [{ 'remote:settings': { type: 'service' } }, 'remote:pluginManager'],
+    [{ 'remote.settings': { type: 'service' } }, 'remote.pluginManager'],
+  ]) {
+    const requestedInjects = []
+    const registeredSlots = []
+    const ctx = {
+      reflect: { props },
+      locale: { bind: () => (key) => key, register: () => () => {} },
+      configForms: {
+        get: () => ({ subscribe() {}, getSnapshot() {} }),
+        describe: () => ({ subscribe() {}, getSnapshot() {} }),
+        whileServed: (_namespaces, register) => register(),
+      },
+      slots: {
+        inject: (_name, register) => register(),
+        register: (options) => { registeredSlots.push(options.name); return () => {} },
+      },
+      effect: (register) => register(),
+      inject: (deps, callback) => {
+        requestedInjects.push(Array.from(deps))
+        // Do not invoke callback: simulates a host without remote.pluginManager.
+        assert.equal(typeof callback, 'function')
+      },
+    }
+    client.apply(ctx)
+    assert.deepEqual(registeredSlots, ['plugins.bundle.config'])
+    assert.deepEqual(requestedInjects, [['remote', expectedKey]])
+  }
+})
+
+test('legacy shell: "live" stays hidden normally but renders as a legacy Auto option when saved', () => {
+  const schema = { uid: 1, refs: {
+    1: { type: 'object', dict: { shell: 2 } },
+    2: { type: 'union', list: [3, 4, 5, 6] },
+    3: { type: 'const', value: 'auto' },
+    4: { type: 'const', value: 'default' },
+    5: { type: 'const', value: 'live', meta: { description: 'live · legacy alias for Auto' } },
+    6: { type: 'const', value: 'posix-bash:aaa', meta: { description: 'bash · /bin/bash' } },
+  } }
+  function renderFor(savedShell) {
+    let component
+    const React = {
+      createElement: (type, props, ...children) => ({ type, props, children }),
+      useSyncExternalStore: (_subscribe, read) => read(),
+      useEffect: () => {},
+      useState: (initial) => [initial, () => {}],
+    }
+    const module = bundle.factory((name) => (name === 'react' ? React : { Button: 'button' }))
+    const state = { status: 'ready', writable: true, revision: 1, value: { shell: savedShell } }
+    module.apply({
+      locale: { bind: () => (key) => key, register() {} },
+      configForms: {
+        get: () => ({ subscribe() {}, getSnapshot: () => state }),
+        describe: () => ({ subscribe() {}, getSnapshot: () => ({ view: { namespaces: [{ ns: 'dsh-shell', schema }] } }) }),
+        whileServed: (_entries, register) => register(),
+      },
+      slots: { inject: (_slot, register) => register(), register: (options, value) => { if (options.name === 'plugins.bundle.config') component = value } },
+      effect: (register) => register(),
+    })
+    return component()
+  }
+  const findAll = (node, pred, out = []) => {
+    if (!node || typeof node !== 'object') return out
+    if (pred(node)) out.push(node)
+    for (const child of node.children?.flat(Infinity) ?? []) findAll(child, pred, out)
+    return out
+  }
+  const selectOptions = (tree) => findAll(tree, n => n.type === 'select' && n.props?.id === 'dsh-shell-shell')[0]
+    .children.flat(Infinity).map((option) => ({ value: option.props.value, text: option.children.flat().join('') }))
+
+  // Hidden when saved value is auto.
+  assert.deepEqual(selectOptions(renderFor('auto')).map(o => o.value), ['auto', 'default', 'posix-bash:aaa'])
+  // Visible with legacy label when saved value is live, and live picker stays shown.
+  const liveTree = renderFor('live')
+  const liveOpts = selectOptions(liveTree)
+  assert.deepEqual(liveOpts.map(o => o.value), ['auto', 'default', 'live', 'posix-bash:aaa'])
+  assert.equal(liveOpts.find(o => o.value === 'live').text, 'live · legacySelected')
+  assert.equal(findAll(liveTree, n => n.type === 'select').length, 2, 'live shell picker should render for legacy shell: live')
+})

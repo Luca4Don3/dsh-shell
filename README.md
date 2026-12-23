@@ -4,7 +4,7 @@
 
 English | [中文](README.zh-CN.md)
 
-Selects the shell for DSH agent commands and the `minimal` persistent terminal. v0.6.14 supports DSH `0.2.2-rc.1` through `0.2.2-rc.5`, `0.2.3-alpha.2` through `0.2.3-alpha.4`, `0.3.0-alpha.1` through `0.3.0-rc.5`, and `0.4.0-alpha.1`. The installer checks the exact versions listed in `engines.dsh`.
+Selects the shell for DSH agent commands and the `minimal` persistent terminal. v0.6.15 supports DSH `0.2.2-rc.1` through `0.2.2-rc.5`, `0.2.3-alpha.2` through `0.2.3-alpha.4`, `0.3.0-alpha.1` through `0.3.0-rc.5`, and `0.4.0-alpha.1`. The installer checks the exact versions listed in `engines.dsh`.
 
 ## Modes
 
@@ -91,6 +91,7 @@ The `github:` spec downloads over HTTPS from codeload.github.com; an npm mirror 
 - v0.6.5 is a release-only bump used to verify the detail page's "Update now" path on 0.6.4.
 - v0.6.7 is a release-only bump used to verify the post-update state on 0.6.6.
 - v0.6.9 is a release-only bump used to verify the single-executor update path on 0.6.8.
+- v0.6.15 hardens backward and forward compatibility: widens Cordis/Loader/Schemastery peer ranges (`~4.2.0-alpha.1`, `~1.2.0-alpha.1`, `~3.20.0-alpha.1`) so `0.2.3-alpha.3` through `0.3.0-alpha.1` prereleases match; declares `@deepseek-ai/dsh-api-remotes` explicitly in `dsh.client.inject`; decouples `client.js` so `remote.pluginManager` is injected optionally (keeping the Shell settings page usable on hosts without `pluginManager`) and auto-selects `remote:pluginManager` on Cordis 4.2.2+ vs `remote.pluginManager` on older hosts; maps legacy `shell: 'live'` profiles from `v0.3.23`/`v0.3.24` to `auto`; and adds a real-Cordis `test/native-client.test.mjs` suite to the CI host matrix. Note: GitHub `spec` hot-updates require DSH `0.2.2-rc.2` or later (on `0.2.2-rc.1` version checks still work, while updating requires CLI/manual reinstall).
 - v0.6.14 adds DSH `0.3.0-rc.5` (npm `next`) and `0.4.0-alpha.1` (npm `alpha`), and extends the Cordis, Loader and Schemastery peer ranges to cover `0.4.0-alpha.1`'s `~4.2.2-alpha.3` / `~1.2.2-alpha.3` / `~3.20.2-alpha.3` prereleases. `0.3.0-rc.5` mirrors `0.3.0-rc.4`'s omitted-description support in `dsh-tool-pwsh` (preserved by `tool-windows.mjs`); `0.4.0-alpha.1`'s `JobRegistry.detach()` / `attached` foreground jobs, parent-token sandbox escalation inheritance, multi-directory workspaces and two-column Plugin Manager slot contracts remain compatible without runtime changes (`client.js` keeps `remote.pluginManager` for `0.2.x`/`0.3.x` compatibility via Cordis P19).
 - v0.6.13 redesigns the GitHub version card on the plugin detail page: adds a status badge and repository link in the header, a version transition view (`vX → vY`) with a clickable commit chip, timestamp and commit summary row, a dedicated inline confirmation drawer with primary/outline button hierarchy, semantic feedback banners (success, restart-required warning, and full error details), and `?force=1` cache bypass on manual update checks.
 - v0.6.12 moves the action row outside the version panel, making it the bottom row of the card; messages stay to the right of the buttons.

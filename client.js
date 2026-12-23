@@ -428,8 +428,12 @@ window.__ModuleLoader__.load({
     // installation" of a family the list already shows by path. Hide them
     // unless the saved value is one of them, which keeps that row visible.
     const MODE_VALUES = new Set(['auto', 'default', 'wsl', 'pwsh7', 'powershell'])
+    const LEGACY_MODE_VALUES = new Set(['live'])
+    function isAutoMode(value) {
+      return value === 'auto' || value === 'live'
+    }
     function isFamilyAlias(value) {
-      return typeof value === 'string' && !value.includes(':') && !MODE_VALUES.has(value)
+      return typeof value === 'string' && !value.includes(':') && !MODE_VALUES.has(value) && !LEGACY_MODE_VALUES.has(value)
     }
     // An installation id names its family, so the list can tell which alias a
     // row already covers: `posix-zsh:<hash>` and `git-bash:<hash>` stand for the
@@ -470,8 +474,21 @@ window.__ModuleLoader__.load({
           ? [] : [{ op: 'set', path: [field], value }])
     }
 
-    // `remote` 是外层服务，`remote.pluginManager` 是子服务，Cordis 两者都要声明。
-    const inject = ['slots', 'configForms', 'locale', 'remote', 'remote.pluginManager']
+    // 顶层只声明核心配置页依赖；remote.pluginManager 走可选注入，避免在未挂载
+    // pluginManager 的裁剪/自定义 profile 上阻塞整个 Shell 设置页。
+    const inject = ['slots', 'configForms', 'locale']
+
+    // Cordis 4.2.2+（DSH 0.4.0-alpha.1+）将关联服务分隔符由 `.` 改为 `:`；
+    // 旧版（0.2.x/0.3.x）仍使用 `.`。通过已注册属性探测宿主代际，确保新旧版本
+    // 及未来移除 P19 兼容层后均能正确注入。
+    function pluginManagerServiceKey(ctx) {
+      const props = ctx?.reflect?.props
+      if (props && Object.keys(props).some((key) =>
+        key.startsWith('remote:') || key.startsWith('connection:') || key.startsWith('uiSession:'))) {
+        return 'remote:pluginManager'
+      }
+      return 'remote.pluginManager'
+    }
 
     /** 版本号比较：核心数字段优先，稳定版高于同号预发布版。 */
     function compareVersions(a, b) {
@@ -800,7 +817,7 @@ window.__ModuleLoader__.load({
         const [liveChoice, setLiveChoice] = React.useState('')
         const [liveBusy, setLiveBusy] = React.useState(false)
         React.useEffect(() => {
-          if (savedShell !== 'auto') {
+          if (!isAutoMode(savedShell)) {
             setLive({ status: 'idle', shells: [], current: null })
             return undefined
           }
@@ -829,10 +846,10 @@ window.__ModuleLoader__.load({
             })
           return () => { cancelled = true }
         }, [savedShell])
-        const withoutAliases = allShellItems.filter(item => !isFamilyAlias(item.value)
+        const withoutAliases = allShellItems.filter(item =>
+          (!LEGACY_MODE_VALUES.has(item.value) && (!isFamilyAlias(item.value) || !installedFamilies.has(item.value)))
           || item.value === savedShell
-          || item.value === draft?.shell
-          || !installedFamilies.has(item.value))
+          || item.value === draft?.shell)
         const shellItems = withoutAliases.filter(item => showAll || isCommonShell(item.value)
           || item.value === savedShell
           || item.value === draft?.shell)
@@ -866,7 +883,7 @@ window.__ModuleLoader__.load({
         const canSave = state.writable && !saving && edits.length > 0 && shellOptions.includes(current.shell)
           && (current.shell !== 'wsl' || distributions.includes(current.wslDistribution))
 
-        const mode = current.shell === 'auto' ? 'modeAuto' : current.shell === 'default' ? 'modeDefault' : 'modeManual'
+        const mode = isAutoMode(current.shell) ? 'modeAuto' : current.shell === 'default' ? 'modeDefault' : 'modeManual'
 
         const save = async () => {
           if (!canSave) return
@@ -933,7 +950,7 @@ window.__ModuleLoader__.load({
                   setMessage(null)
                 },
               }, shellItems.map(({ value, label }) => h('option', { key: value, value },
-                isFamilyAlias(value) ? value + ' · ' + t('legacySelected') : label))),
+                isFamilyAlias(value) || LEGACY_MODE_VALUES.has(value) ? value + ' · ' + t('legacySelected') : label))),
               h('p', { className: 'ts-hint', id: 'dsh-shell-shell-hint' }, t(mode))),
             current.shell === 'wsl' && distributions.length > 0 ? h('div', { className: 'ts-field' },
               h('div', { className: 'ts-head' },
@@ -950,7 +967,7 @@ window.__ModuleLoader__.load({
                 },
               }, distributionItems.map(({ value, label }) => h('option', { key: value, value }, label))),
               h('p', { className: 'ts-hint', id: 'dsh-shell-wsl-hint' }, t('distributionHint'))) : null),
-            savedShell === 'auto' ? h('div', { className: 'ts-field' },
+            isAutoMode(savedShell) ? h('div', { className: 'ts-field' },
               h('div', { className: 'ts-head' },
                 h('span', { className: 'ts-label' }, t('liveShell')),
                 h('span', { className: 'ts-value' }, live.status === 'ready'
@@ -978,7 +995,7 @@ window.__ModuleLoader__.load({
               'data-tone': message.tone,
               role: message.tone === 'error' ? 'alert' : 'status',
             }, message.text)),
-          h('p', { className: 'ts-footnote' }, t(savedShell === 'auto' ? 'liveHint' : 'restart')))
+          h('p', { className: 'ts-footnote' }, t(isAutoMode(savedShell) ? 'liveHint' : 'restart')))
       }
 
       ctx.effect(() => ctx.configForms.whileServed([entryId], () =>
@@ -988,23 +1005,32 @@ window.__ModuleLoader__.load({
           locale: namespace,
         }, ShellConfigPage))))
 
-      // 插件详情页的 GitHub 版本卡片；更新仍由 DSH 插件管理器执行。
-      ctx.effect(() => ctx.slots.inject('plugins.detail.section', () => ctx.slots.register({
-        name: 'plugins.detail.section',
-        id: 'dsh-shell-github-update',
-        order: 20,
-        locale: namespace,
-        inject: () => ({
-          applyUpdate: async (version, spec) => {
-            const manager = ctx.remote?.pluginManager
-            if (manager === undefined || typeof manager.updateBundle !== 'function') throw new Error('pluginManager unavailable')
-            return await manager.updateBundle('dsh-shell', version, { spec })
-          },
-          log: (label, error) => console.error('[dsh-shell]', label, error),
-        }),
-      }, GithubUpdateSection)))
+      // 插件详情页的 GitHub 版本卡片；通过可选注入按需挂载，更新仍由 DSH 插件管理器执行。
+      const registerGithubUpdate = (targetCtx) => {
+        targetCtx.effect(() => targetCtx.slots.inject('plugins.detail.section', () => targetCtx.slots.register({
+          name: 'plugins.detail.section',
+          id: 'dsh-shell-github-update',
+          order: 20,
+          locale: namespace,
+          inject: () => ({
+            applyUpdate: async (version, spec) => {
+              const manager = targetCtx.remote?.pluginManager
+              if (manager === undefined || typeof manager.updateBundle !== 'function') throw new Error('pluginManager unavailable')
+              return await manager.updateBundle('dsh-shell', version, { spec })
+            },
+            log: (label, error) => console.error('[dsh-shell]', label, error),
+          }),
+        }, GithubUpdateSection)))
+      }
+      if (typeof ctx.inject === 'function') {
+        ctx.inject(['remote', pluginManagerServiceKey(ctx)], (pmCtx) => {
+          registerGithubUpdate(pmCtx)
+        })
+      } else if (ctx.remote?.pluginManager !== undefined) {
+        registerGithubUpdate(ctx)
+      }
     }
 
-    return { apply, inject, choices, options, operations }
+    return { apply, inject, choices, options, operations, pluginManagerServiceKey }
   },
 })
