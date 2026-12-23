@@ -101,7 +101,7 @@ if (official.skip) {
     const injected = detail.options.inject()
     const answer = await injected.applyUpdate('0.6.15', 'github:Luca4Don3/dsh-shell#0123456789abcdef0123456789abcdef01234567')
     assert.equal(answer.ok, true)
-    assert.deepEqual(updateCalls, [[
+    assert.deepEqual(JSON.parse(JSON.stringify(updateCalls)), [[
       'dsh-shell',
       '0.6.15',
       { spec: 'github:Luca4Don3/dsh-shell#0123456789abcdef0123456789abcdef01234567' },
