@@ -1,7 +1,7 @@
 {
   "name": "dsh-shell",
   "description": "Select the shell for DSH agent commands and persistent terminals",
-  "version": "0.6.15",
+  "version": "0.6.16",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -55,7 +55,8 @@
     "posix-terminal.mjs",
     "posix-terminal",
     "zdotdir/",
-    "github-update.mjs"
+    "github-update.mjs",
+    "permission-guard.mjs"
   ],
   "engines": {
     "dsh": "0.2.2-rc.1 || 0.2.2-rc.2 || 0.2.2-rc.3 || 0.2.2-rc.4 || 0.2.2-rc.5 || 0.2.3-alpha.2 || 0.2.3-alpha.3 || 0.2.3-alpha.4 || 0.3.0-alpha.1 || 0.3.0-rc.1 || 0.3.0-rc.2 || 0.3.0-rc.3 || 0.3.0-rc.4 || 0.3.0-rc.5 || 0.4.0-alpha.1"

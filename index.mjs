@@ -5,6 +5,7 @@ import { installPresetSelection } from './preset.mjs'
 import { terminalStatePath, writeTerminalState } from './posix-terminal.mjs'
 import { registerGithubUpdateRoute } from './github-update.mjs'
 import { LIVE_SHELLS, registerLiveRoutes } from './live.mjs'
+import { installAutoPermissionGuard } from './permission-guard.mjs'
 
 export const name = 'dsh-shell'
 export const inject = ['systemPrompt']
@@ -68,10 +69,12 @@ class ShellSelection extends Service {
     const report = message => ctx.logger.warn(message)
     this.selected = startup?.selected ?? resolveSelection(input, process.platform, process.env,
       installedShells, report)
-    startupSelections.set(root, { signature, selected: this.selected })
     this.available = installedShells
     this.live = live
-    this.liveSelection = undefined
+    // 热更新保留 Auto 模式下已生效的运行时 Shell 选择，不重置回默认 bash。
+    this.liveSelection = live ? startup?.liveSelection : undefined
+    this.startupRecord = { signature, selected: this.selected, liveSelection: this.liveSelection }
+    startupSelections.set(root, this.startupRecord)
     this.report = report
     // 官方 terminal-bash 读取一次配置中的 shellPath；状态文件让每次 spawn 的
     // 引导脚本读到当前选择，因此新终端可以在不重启、不加载预设内 dsh-shell
@@ -118,6 +121,7 @@ class ShellSelection extends Service {
     const next = resolveSelection({ shell: choice.id }, process.platform, process.env, this.available, this.report)
     if (!LIVE_SHELLS.has(next.shell)) throw new Error('dsh-shell: live switching supports bash-compatible shells only')
     this.liveSelection = next
+    this.startupRecord.liveSelection = next
     if (this.terminalStatePath !== undefined) {
       try {
         writeTerminalState(this.terminalStatePath, next)
@@ -130,12 +134,23 @@ class ShellSelection extends Service {
 
   clearLive() {
     this.liveSelection = undefined
+    this.startupRecord.liveSelection = undefined
+    if (this.terminalStatePath !== undefined) {
+      try {
+        writeTerminalState(this.terminalStatePath, this.current())
+      } catch (error) {
+        this.report(`dsh-shell: cannot update the terminal shell state (${error.message}); new terminals keep the previous shell`)
+      }
+    }
   }
 }
 
 // The selected executor and this selection service are separate Loader entries in 0.4.x.
 export function apply(ctx, config) {
   installPresetSelection(ctx)
+  const root = Context.root === undefined ? ctx.root : ctx[Context.root]
+  // 热更新会连带卸载 auto-review，它会把 Auto 会话改写成完全权限；装回后恢复为 Auto。
+  installAutoPermissionGuard(ctx, { root })
   const selection = new ShellSelection(ctx, config)
   ctx.inject(['webServer'], webCtx => {
     // 插件页的 GitHub 版本检查与启动模式无关；只有 Live 切换才额外挂载选择路由。
