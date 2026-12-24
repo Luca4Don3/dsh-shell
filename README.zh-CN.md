@@ -1,6 +1,7 @@
 # dsh-shell
 
 [![Tests](https://github.com/Luca4Don3/dsh-shell/actions/workflows/test.yml/badge.svg)](https://github.com/Luca4Don3/dsh-shell/actions/workflows/test.yml)
+[![License: MITNC-1.1](https://img.shields.io/badge/License-MITNC--1.1-red.svg)](LICENSE)
 
 [English](README.md) | 中文
 
@@ -135,4 +136,4 @@ DSH_OFFICIAL_ROOT=/absolute/path/to/isolated/dsh npm run test:native
 
 ## 许可证
 
-[MIT](LICENSE)
+[MITNC-1.1](LICENSE)（`LicenseRef-MITNC-1.1`）
