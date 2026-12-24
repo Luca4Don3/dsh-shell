@@ -57,10 +57,11 @@ if (official.skip) {
     const fiber = await ctx.plugin(client)
     await fiber.await()
     assert.ok(registrations.has('plugins.bundle.config'), 'core shell settings page must mount without pluginManager')
-    assert.equal(registrations.has('plugins.detail.section'), false, 'GitHub update card stays dormant without pluginManager')
+    assert.equal(registrations.has('plugins.detail.actions'), false, 'GitHub update actions stay dormant without pluginManager')
+    assert.equal(registrations.has('plugins.detail.badge'), false, 'GitHub update badge stays dormant without pluginManager')
   })
 
-  test('client optionally mounts GithubUpdateSection on real Cordis and invokes updateBundle with proper injection', async (t) => {
+  test('client optionally mounts GitHub update actions and badge on real Cordis and invokes updateBundle with proper injection', async (t) => {
     const ctx = new Context()
     t.after(() => ctx.fiber.dispose())
     const registrations = mountCoreServices(ctx)
@@ -96,8 +97,9 @@ if (official.skip) {
     await new Promise((resolve) => setTimeout(resolve, 0))
 
     assert.ok(registrations.has('plugins.bundle.config'))
-    const detail = registrations.get('plugins.detail.section')
-    assert.ok(detail, 'GitHub update card must mount when remote + pluginManager exist')
+    assert.ok(registrations.has('plugins.detail.badge'), 'GitHub update badge must mount when remote + pluginManager exist')
+    const detail = registrations.get('plugins.detail.actions')
+    assert.ok(detail, 'GitHub update actions must mount when remote + pluginManager exist')
     const injected = detail.options.inject()
     const answer = await injected.applyUpdate('0.6.15', 'github:Luca4Don3/dsh-shell#0123456789abcdef0123456789abcdef01234567')
     assert.equal(answer.ok, true)

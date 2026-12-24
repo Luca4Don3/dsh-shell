@@ -379,8 +379,10 @@ test('the GitHub update section only renders for dsh-shell and handles check, co
     useEffect: (callback) => { effects.push(callback) },
   }
   const module = localBundle.factory((name) => (name === 'react' ? React : { Button: 'button' }))
-  let detailComponent
-  let injectedProps
+  let actionsComponent
+  let actionsInjected
+  let badgeComponent
+  let badgeInjected
   const updateCalls = []
   module.apply({
     locale: { bind: () => (key) => key, register() {} },
@@ -400,9 +402,12 @@ test('the GitHub update section only renders for dsh-shell and handles check, co
     slots: {
       inject: (_slot, register) => register(),
       register: (options, value) => {
-        if (options.name === 'plugins.detail.section') {
-          detailComponent = value
-          injectedProps = options.inject()
+        if (options.name === 'plugins.detail.actions') {
+          actionsComponent = value
+          actionsInjected = options.inject()
+        } else if (options.name === 'plugins.detail.badge') {
+          badgeComponent = value
+          badgeInjected = options.inject()
         }
         return () => {}
       },
@@ -422,33 +427,38 @@ test('the GitHub update section only renders for dsh-shell and handles check, co
     return (node.children?.flat(Infinity) ?? []).map(textOf).join('')
   }
 
-  // Non-matching bundle returns null.
+  // Non-matching bundle returns null for both header actions and badge.
   cursor = 0
-  assert.equal(detailComponent({ t: (k) => k, subject: { kind: 'bundle', pkg: { name: 'other' } }, ...injectedProps }), null)
+  assert.equal(actionsComponent({ t: (k) => k, subject: { kind: 'bundle', pkg: { name: 'other' } }, ...actionsInjected }), null)
+  assert.equal(badgeComponent({ t: (k) => k, subject: { kind: 'bundle', pkg: { name: 'other' } }, ...badgeInjected }), null)
 
   const render = () => {
     cursor = 0
     effects = []
-    return detailComponent({
+    return actionsComponent({
       t: (k) => k,
-      subject: { kind: 'bundle', pkg: { name: 'dsh-shell' } },
-      ...injectedProps,
+      subject: { kind: 'bundle', pkg: { name: 'dsh-shell', version: '0.6.12' } },
+      ...actionsInjected,
     })
   }
+  const renderBadge = () => badgeComponent({
+    t: (k) => k,
+    subject: { kind: 'bundle', pkg: { name: 'dsh-shell', version: '0.6.12' } },
+    ...badgeInjected,
+  })
   // Initial render triggers mount effect -> auto check without ?force=1.
   render()
   for (const fn of effects) fn()
   await new Promise((r) => setTimeout(r, 0))
   assert.deepEqual(fetched, ['/api/dsh-shell/github-update'])
 
-  // Available state: shows v0.6.12 -> v0.6.13, commit summary, and primary Update now button.
+  // Available state: top badge appears and primary upgrade button renders in plugins.detail.actions.
+  assert.equal(textOf(renderBadge()), 'updateBadgeAvailable')
   const availableTree = render()
-  assert.match(textOf(availableTree), /v0\.6\.12/)
-  assert.match(textOf(availableTree), /v0\.6\.13/)
-  assert.match(textOf(availableTree), /feat\(client\): polish update UI/)
   const updateBtn = findAll(availableTree, (n) => n.type === 'button' && textOf(n) === 'updateNow')[0]
   assert.ok(updateBtn)
   assert.equal(updateBtn.props.variant, 'primary')
+  assert.equal(updateBtn.props.size, 'md')
 
   // Manual check button calls ?force=1.
   const checkBtn = findAll(availableTree, (n) => n.type === 'button' && textOf(n) === 'updateCheck')[0]
@@ -456,22 +466,26 @@ test('the GitHub update section only renders for dsh-shell and handles check, co
   await new Promise((r) => setTimeout(r, 0))
   assert.equal(fetched[1], '/api/dsh-shell/github-update?force=1')
 
-  // Click Update now -> opens confirmation box with primary Confirm button.
+  // Click Upgrade button -> opens npm-style confirmation modal with version transition, commit summary, and primary Confirm button.
   findAll(render(), (n) => n.type === 'button' && textOf(n) === 'updateNow')[0].props.onClick()
   const confirmTree = render()
+  assert.match(textOf(confirmTree), /v0\.6\.12/)
+  assert.match(textOf(confirmTree), /v0\.6\.13/)
+  assert.match(textOf(confirmTree), /feat\(client\): polish update UI/)
   const confirmBtn = findAll(confirmTree, (n) => n.type === 'button' && textOf(n) === 'updateConfirm')[0]
   assert.ok(confirmBtn)
   assert.equal(confirmBtn.props.variant, 'primary')
 
-  // Click Confirm -> calls pluginManager.updateBundle, updates installed to 0.6.13, hides update button.
+  // Click Confirm -> calls pluginManager.updateBundle, updates installed to 0.6.13, hides upgrade button & badge, shows ok outcome in modal.
   confirmBtn.props.onClick()
   await new Promise((r) => setTimeout(r, 0))
   assert.deepEqual(JSON.parse(JSON.stringify(updateCalls)), [['dsh-shell', '0.6.13', { spec: `github:Luca4Don3/dsh-shell#${'b'.repeat(40)}` }]])
   const doneTree = render()
+  assert.equal(renderBadge(), null)
   assert.equal(findAll(doneTree, (n) => n.type === 'button' && textOf(n) === 'updateNow').length, 0)
-  const banner = findAll(doneTree, (n) => n.props?.className === 'ts-ghu-banner')[0]
-  assert.equal(banner.props['data-tone'], 'ok')
-  assert.equal(textOf(banner), 'updateApplied')
+  const outcome = findAll(doneTree, (n) => n.props?.className === 'ts-ghu-outcome')[0]
+  assert.equal(outcome.props['data-tone'], 'ok')
+  assert.match(textOf(outcome), /updateApplied/)
 })
 
 test('the GitHub update section shows server error details and restart-required warning', async () => {
@@ -531,7 +545,7 @@ test('the GitHub update section shows server error details and restart-required 
     slots: {
       inject: (_slot, register) => register(),
       register: (options, value) => {
-        if (options.name === 'plugins.detail.section') { detailComponent = value; injectedProps = options.inject() }
+        if (options.name === 'plugins.detail.actions') { detailComponent = value; injectedProps = options.inject() }
         return () => {}
       },
     },
@@ -551,33 +565,32 @@ test('the GitHub update section shows server error details and restart-required 
     return detailComponent({ t: (k) => k, subject: { kind: 'bundle', pkg: { name: 'dsh-shell' } }, ...injectedProps })
   }
 
-  // Initial check returns 502 with server error -> error banner surfaces exact server reason.
+  // Initial check returns 502 with server error -> header error note surfaces exact server reason.
   render()
   for (const fn of effects) fn()
   await new Promise((r) => setTimeout(r, 0))
-  const errBanner = findAll(render(), (n) => n.props?.className === 'ts-ghu-banner')[0]
-  assert.equal(errBanner.props['data-tone'], 'error')
-  assert.match(textOf(errBanner), /GitHub API 限流/)
+  const errNote = findAll(render(), (n) => n.props?.className === 'ts-ghu-note')[0]
+  assert.equal(errNote.props['data-tone'], 'error')
+  assert.match(textOf(errNote), /GitHub API 限流/)
 
-  // Recovery check succeeds, failed update surfaces host diagnostic.
+  // Recovery check succeeds, failed update surfaces host diagnostic in modal with Retry button.
   responseMode = 'ok'
   findAll(render(), (n) => n.type === 'button' && textOf(n) === 'updateCheck')[0].props.onClick()
   await new Promise((r) => setTimeout(r, 0))
   findAll(render(), (n) => n.type === 'button' && textOf(n) === 'updateNow')[0].props.onClick()
   findAll(render(), (n) => n.type === 'button' && textOf(n) === 'updateConfirm')[0].props.onClick()
   await new Promise((r) => setTimeout(r, 0))
-  const failBanner = findAll(render(), (n) => n.props?.className === 'ts-ghu-banner')[0]
-  assert.equal(failBanner.props['data-tone'], 'error')
-  assert.match(textOf(failBanner), /lock busy/)
+  const failOutcome = findAll(render(), (n) => n.props?.className === 'ts-ghu-outcome')[0]
+  assert.equal(failOutcome.props['data-tone'], 'error')
+  assert.match(textOf(failOutcome), /lock busy/)
 
-  // Retry succeeds with restart-required -> warn banner.
+  // Retry succeeds with restart-required -> warn outcome in modal.
   updateResult = { ok: true, value: { result: { application: 'restart-required' } } }
-  findAll(render(), (n) => n.type === 'button' && textOf(n) === 'updateNow')[0].props.onClick()
-  findAll(render(), (n) => n.type === 'button' && textOf(n) === 'updateConfirm')[0].props.onClick()
+  findAll(render(), (n) => n.type === 'button' && textOf(n) === 'updateRetry')[0].props.onClick()
   await new Promise((r) => setTimeout(r, 0))
-  const warnBanner = findAll(render(), (n) => n.props?.className === 'ts-ghu-banner')[0]
-  assert.equal(warnBanner.props['data-tone'], 'warn')
-  assert.equal(textOf(warnBanner), 'updateRestart')
+  const warnOutcome = findAll(render(), (n) => n.props?.className === 'ts-ghu-outcome')[0]
+  assert.equal(warnOutcome.props['data-tone'], 'warn')
+  assert.match(textOf(warnOutcome), /updateRestart/)
 })
 
 test('client top-level inject does not require remote.pluginManager and adapts colon vs dot associate keys', () => {
