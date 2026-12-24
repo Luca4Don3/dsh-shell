@@ -9,6 +9,9 @@ window.__ModuleLoader__.load({
     let primitives
     try { primitives = require('@deepseek-ai/dsh-client-ui-primitives') } catch { primitives = undefined }
     const Button = primitives?.Button ?? 'button'
+    const Modal = primitives?.Modal
+    const Tag = primitives?.Tag
+    const StateDot = primitives?.StateDot
     const namespace = 'dsh-shell'
     const entryId = 'dsh-shell'
     const STYLE_ID = 'dsh-shell-shell-settings-style'
@@ -42,7 +45,7 @@ window.__ModuleLoader__.load({
       saved: 'Saved. Restart DSH and start a new session to use this shell.',
       reloaded: 'The selection was rejected. Settings were reloaded; select again and retry.',
       failed: 'The selection could not be saved. Check the current profile and try again.',
-      updateTitle: 'GitHub version',
+      updateTitle: 'Update dsh-shell',
       updateDesc: 'Checks GitHub main and hot-reloads through the DSH plugin manager.',
       updateBadgeLatest: 'Up to date',
       updateBadgeAvailable: 'Update available',
@@ -51,22 +54,28 @@ window.__ModuleLoader__.load({
       updateBadgeFailed: 'Check failed',
       updateCurrent: 'Installed',
       updateLatest: 'Latest on main',
+      updateSource: 'Source',
       updateSynced: 'Installed · Synced with GitHub main',
       updateCheckingHint: 'Checking latest commit on GitHub main…',
       updateCommit: 'Latest commit',
       updateCheck: 'Check for updates',
       updateChecking: 'Checking…',
-      updateNow: 'Update now',
+      updateNow: 'Upgrade to {version}',
       updateConfirmTitle: 'Update to {version}?',
-      updateConfirm: 'Confirm update',
+      updateConfirm: 'Update',
       updateCancel: 'Cancel',
+      updateClose: 'Close',
+      updateFinish: 'Done',
+      updateRetry: 'Retry',
       updateBusy: 'Updating…',
-      updateBusyHint: 'Installing update…',
-      updateUpToDate: 'Already up to date',
+      updateBusyHint: 'Installing {version} from GitHub main…',
+      updateUpToDate: 'Up to date',
       updateAvailable: 'A newer version is available on GitHub main.',
-      updateConfirmHint: 'The DSH plugin manager will replace the installed copy from GitHub main and briefly reload the plugin. Client UI changes may require a page refresh.',
-      updateApplied: 'Update installed and hot-reloaded.',
-      updateRestart: 'Update installed; restart DSH to use it.',
+      updateConfirmHint: 'Will update from {from} to {to} from GitHub main. The plugin may briefly reload; client UI changes may require a page refresh.',
+      updateAppliedTitle: 'Updated to {version}',
+      updateApplied: 'The new version is now running.',
+      updateRestartTitle: 'Updated to {version}',
+      updateRestart: 'Restart DSH to finish applying this update.',
       updateDone: 'Update installed.',
       updateFailed: 'Update failed.',
       updateUnknown: 'Unknown',
@@ -108,36 +117,42 @@ window.__ModuleLoader__.load({
       saved: '已保存。重启 DSH 并新建会话后使用所选 Shell。',
       reloaded: '保存未被接受，已重新读取配置。请重新选择后重试。',
       failed: '未能保存选择。请检查当前 profile 后重试。',
-      updateTitle: 'GitHub 版本',
+      updateTitle: '更新 dsh-shell',
       updateDesc: '从 GitHub main 检查版本并由 DSH 插件管理器安全热更新。',
       updateBadgeLatest: '已是最新',
-      updateBadgeAvailable: '有新版本',
+      updateBadgeAvailable: '可更新',
       updateBadgeChecking: '检查中',
       updateBadgeUpdating: '更新中',
       updateBadgeFailed: '检查失败',
       updateCurrent: '当前安装',
       updateLatest: 'GitHub main 最新',
+      updateSource: '安装来源',
       updateSynced: '当前安装 · 已与 GitHub main 同步',
       updateCheckingHint: '正在读取 GitHub main 最新提交…',
       updateCommit: '最新提交',
       updateCheck: '检查更新',
       updateChecking: '检查中…',
-      updateNow: '立即更新',
+      updateNow: '升级到 {version}',
       updateConfirmTitle: '确认更新到 {version}？',
-      updateConfirm: '确认更新',
+      updateConfirm: '更新',
       updateCancel: '取消',
-      updateBusy: '更新中…',
-      updateBusyHint: '正在热更新，请稍候…',
+      updateClose: '关闭',
+      updateFinish: '完成',
+      updateRetry: '重试',
+      updateBusy: '正在更新…',
+      updateBusyHint: '正在从 GitHub main 安装 {version}…',
       updateUpToDate: '已是最新版本',
       updateAvailable: 'GitHub main 有更新的版本。',
-      updateConfirmHint: 'DSH 插件管理器将从 GitHub main 替换当前安装副本并短暂重载插件；客户端界面变化可能需要刷新页面。',
-      updateApplied: '更新已安装并热重载。',
-      updateRestart: '更新已安装；重启 DSH 后生效。',
+      updateConfirmHint: '将从 {from} 更新到 {to}（来自 GitHub main），期间插件可能短暂重载；客户端界面变化可能需要刷新页面。',
+      updateAppliedTitle: '已更新到 {version}',
+      updateApplied: '新版本已经开始运行。',
+      updateRestartTitle: '已更新到 {version}',
+      updateRestart: '重启 DSH 后生效。',
       updateDone: '更新已安装。',
       updateFailed: '更新失败。',
       updateUnknown: '未知',
       updateUnavailable: '无法连接宿主检查更新。',
-      updateCheckedAt: '上次检查 {time}',
+      updateCheckedAt: '上次检查于 {time}',
       updateJustNow: '刚刚',
       updateMinsAgo: '{n} 分钟前',
       updateHoursAgo: '{n} 小时前',
@@ -201,12 +216,32 @@ window.__ModuleLoader__.load({
 .ts-status[data-tone="error"] { color: var(--dsw-alias-label-error, var(--dsw-alias-state-error-primary)); }
 .ts-status[data-tone="muted"] { color: var(--dsw-alias-label-tertiary); }
 .ts-footnote { margin: 12px 0 0; font-size: 12px; line-height: 1.5; color: var(--dsw-alias-label-tertiary); }
-.ts-ghu-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.ts-ghu-title-group { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.ts-ghu-badge {
+/* 顶部插件操作区与更新对话框：对齐 DSH 原生 npm 更新样式（PluginManagerPage / UpdateDialog） */
+.ts-ghu-action {
+	padding: 0 12px;
+	font-size: 13px;
+	line-height: 20px;
+}
+.ts-ghu-note {
 	display: inline-flex;
 	align-items: center;
 	gap: 5px;
+	font-size: 12px;
+	line-height: 1.4;
+	color: var(--dsw-alias-label-tertiary);
+	max-width: 320px;
+}
+.ts-ghu-note[data-tone="ok"] { color: var(--dsw-alias-state-success-primary, var(--dsw-static-green-500, #16a34a)); }
+.ts-ghu-note[data-tone="warn"] { color: var(--dsw-alias-state-warn-label, var(--dsw-static-yellow-500, #d97706)); }
+.ts-ghu-note[data-tone="error"] { color: var(--dsw-alias-state-error-primary, var(--dsw-alias-label-error, #dc2626)); }
+.ts-ghu-note-text {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.ts-ghu-tag {
+	display: inline-flex;
+	align-items: center;
 	height: 20px;
 	padding: 0 8px;
 	border-radius: 999px;
@@ -214,180 +249,141 @@ window.__ModuleLoader__.load({
 	font-weight: 500;
 	line-height: 1;
 	white-space: nowrap;
-	background: var(--dsw-alias-bg-layer-3, rgba(127, 127, 127, 0.12));
-	color: var(--dsw-alias-label-secondary);
+	color: var(--dsw-alias-state-business-primary, var(--dsw-static-blue-500, #3b82f6));
+	background: color-mix(in srgb, var(--dsw-alias-state-business-primary, #3b82f6) 13%, transparent);
 }
-.ts-ghu-badge-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
 .ts-ghu-spinner {
-	width: 10px;
-	height: 10px;
+	display: inline-block;
+	width: 12px;
+	height: 12px;
 	border-radius: 50%;
 	border: 1.5px solid currentColor;
 	border-top-color: transparent;
 	flex-shrink: 0;
 	animation: ts-ghu-spin 0.8s linear infinite;
 }
-.ts-ghu-badge[data-state="ok"] {
-	color: var(--dsw-alias-state-success-primary, var(--dsw-static-green-500, #16a34a));
-	background: rgba(22, 163, 74, 0.12);
-	background: color-mix(in srgb, var(--dsw-alias-state-success-primary, #16a34a) 12%, transparent);
+.ts-ghu-mono {
+	font-family: var(--ds-font-family-code, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+	font-variant-numeric: tabular-nums;
 }
-.ts-ghu-badge[data-state="available"] {
-	color: var(--dsw-alias-state-business-primary, var(--dsw-static-blue-500, #3b82f6));
-	background: rgba(59, 130, 246, 0.12);
-	background: color-mix(in srgb, var(--dsw-alias-state-business-primary, #3b82f6) 13%, transparent);
+.ts-ghu-dialog { width: min(460px, 100%); max-height: min(800px, 100%); }
+.ts-ghu-body {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	min-width: 0;
 }
-.ts-ghu-badge[data-state="busy"] {
-	color: var(--dsw-alias-label-secondary);
-	background: var(--dsw-alias-bg-layer-3, rgba(127, 127, 127, 0.12));
+.ts-ghu-versions {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 16px;
+	padding: 20px 16px;
+	border-radius: var(--dsw-radius-md);
+	background: var(--dsw-alias-bg-module-platform);
+	color: var(--dsw-alias-label-tertiary);
 }
-.ts-ghu-badge[data-state="error"] {
-	color: var(--dsw-alias-state-error-primary, var(--dsw-alias-label-error, #dc2626));
-	background: rgba(220, 38, 38, 0.10);
-	background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #dc2626) 11%, transparent);
+.ts-ghu-ver { font-size: 16px; font-weight: 500; line-height: 24px; color: var(--dsw-alias-label-primary); }
+.ts-ghu-ver[data-old] { color: var(--dsw-alias-label-tertiary); }
+.ts-ghu-facts {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	margin: 0;
 }
-.ts-ghu-repo {
+.ts-ghu-fact {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 12px;
+	font-size: 13px;
+	line-height: 20px;
+}
+.ts-ghu-fact dt { margin: 0; flex-shrink: 0; color: var(--dsw-alias-label-tertiary); }
+.ts-ghu-fact dd {
+	margin: 0;
+	min-width: 0;
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 6px;
+	flex-wrap: wrap;
+	color: var(--dsw-alias-label-primary);
+	text-align: right;
+}
+.ts-ghu-link {
 	display: inline-flex;
 	align-items: center;
 	gap: 4px;
-	font-size: 12px;
-	line-height: 1.4;
-	color: var(--dsw-alias-label-tertiary);
+	color: var(--dsw-alias-label-primary);
 	text-decoration: none;
-	transition: color 0.15s ease;
 }
-.ts-ghu-repo:hover { color: var(--dsw-alias-label-primary); }
-.ts-section[data-section="github-update"] .ts-panel {
-	border: 0.5px solid var(--dsw-alias-border-l2);
-	padding: 0 16px;
-}
-.ts-ghu-hero {
-	display: flex;
-	align-items: flex-start;
-	justify-content: space-between;
-	gap: 12px 16px;
-	flex-wrap: wrap;
-	padding: 14px 0;
-}
-.ts-ghu-versions { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.ts-ghu-ver-line { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
-.ts-ghu-mono {
-	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-	font-variant-numeric: tabular-nums;
-}
-.ts-ghu-ver-current { font-size: 18px; font-weight: 600; line-height: 1.25; color: var(--dsw-alias-label-primary); letter-spacing: -0.01em; }
-.ts-ghu-ver-old { font-size: 14px; font-weight: 500; line-height: 1.3; color: var(--dsw-alias-label-tertiary); }
-.ts-ghu-ver-arrow { display: inline-flex; align-items: center; align-self: center; color: var(--dsw-alias-state-business-primary, var(--dsw-static-blue-500, #3b82f6)); }
-.ts-ghu-ver-new { font-size: 18px; font-weight: 600; line-height: 1.25; color: var(--dsw-alias-state-business-primary, var(--dsw-static-blue-500, #3b82f6)); letter-spacing: -0.01em; }
-.ts-ghu-ver-sub { font-size: 12px; line-height: 1.45; color: var(--dsw-alias-label-tertiary); }
-.ts-ghu-meta-col { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex-shrink: 0; }
+.ts-ghu-link:hover { text-decoration: underline; }
 .ts-ghu-commit-chip {
 	display: inline-flex;
 	align-items: center;
-	gap: 5px;
-	height: 24px;
-	padding: 0 8px;
+	gap: 4px;
+	padding: 1px 6px;
 	border-radius: var(--dsw-radius-sm, 6px);
 	border: 0.5px solid var(--dsw-alias-border-l3, var(--dsw-alias-border-l2));
-	background: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-layer-3, transparent));
+	background: var(--dsw-alias-bg-layer-2, transparent);
 	color: var(--dsw-alias-label-secondary);
 	font-size: 12px;
-	line-height: 1;
+	line-height: 18px;
 	text-decoration: none;
-	transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
-.ts-ghu-commit-chip:hover {
-	background: var(--dsw-alias-interactive-bg-hover, rgba(127, 127, 127, 0.1));
-	color: var(--dsw-alias-label-primary);
-	border-color: var(--dsw-alias-border-l4, var(--dsw-alias-border-l3));
-}
-.ts-ghu-time { font-size: 11px; line-height: 1.4; color: var(--dsw-alias-label-tertiary); font-variant-numeric: tabular-nums; }
-.ts-ghu-commit-row {
-	display: flex;
-	align-items: center;
-	gap: 10px;
-	padding: 10px 0;
-	border-top: 0.5px solid var(--dsw-alias-border-l2);
-	min-width: 0;
-}
-.ts-ghu-commit-label { font-size: 12px; font-weight: 500; line-height: 1.4; color: var(--dsw-alias-label-tertiary); flex-shrink: 0; }
+.ts-ghu-commit-chip:hover { color: var(--dsw-alias-label-primary); border-color: var(--dsw-alias-border-l4, var(--dsw-alias-border-l3)); }
 .ts-ghu-commit-msg {
-	font-size: 12px;
-	line-height: 1.45;
+	font-size: 12.5px;
 	color: var(--dsw-alias-label-secondary);
-	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
-	min-width: 0;
-	flex: 1;
+	white-space: nowrap;
+	max-width: 280px;
 }
-.ts-ghu-confirm {
-	margin: 2px 0 14px;
-	padding: 12px 14px;
-	border-radius: var(--dsw-radius-sm, 6px);
-	border: 0.5px solid rgba(59, 130, 246, 0.28);
-	border-color: color-mix(in srgb, var(--dsw-alias-state-business-primary, #3b82f6) 28%, var(--dsw-alias-border-l2));
-	background: rgba(59, 130, 246, 0.06);
-	background: color-mix(in srgb, var(--dsw-alias-state-business-primary, #3b82f6) 6%, var(--dsw-alias-bg-layer-2, transparent));
-	display: flex;
-	flex-direction: column;
-	gap: 6px;
-}
-.ts-ghu-confirm-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.ts-ghu-confirm-title { margin: 0; font-size: 13px; font-weight: 500; line-height: 1.4; color: var(--dsw-alias-label-primary); }
-.ts-ghu-confirm-desc { margin: 0; font-size: 12px; line-height: 1.5; color: var(--dsw-alias-label-secondary); }
-.ts-ghu-confirm-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
-.ts-ghu-banner {
+.ts-ghu-time { font-size: 12px; color: var(--dsw-alias-label-tertiary); }
+.ts-ghu-text { margin: 0; font-size: 13px; line-height: 20px; color: var(--dsw-alias-label-secondary); }
+.ts-ghu-outcome {
 	display: flex;
 	align-items: flex-start;
-	gap: 8px;
-	margin: 2px 0 14px;
-	padding: 10px 12px;
-	border-radius: var(--dsw-radius-sm, 6px);
-	font-size: 12px;
-	line-height: 1.5;
-	word-break: break-word;
+	gap: 10px;
+	padding: 12px 14px;
+	border-radius: var(--dsw-radius-md);
+	background: var(--dsw-alias-bg-module-platform);
 }
-.ts-ghu-banner-icon { flex-shrink: 0; margin-top: 2px; display: inline-flex; }
-.ts-ghu-banner[data-tone="ok"] {
-	color: var(--dsw-alias-state-success-primary, var(--dsw-static-green-500, #16a34a));
-	background: rgba(22, 163, 74, 0.10);
-	background: color-mix(in srgb, var(--dsw-alias-state-success-primary, #16a34a) 10%, transparent);
-}
-.ts-ghu-banner[data-tone="warn"] {
-	color: var(--dsw-alias-state-warn-label, var(--dsw-static-yellow-500, #d97706));
-	background: rgba(217, 119, 6, 0.10);
-	background: color-mix(in srgb, var(--dsw-alias-state-warn-label, #d97706) 10%, transparent);
-}
-.ts-ghu-banner[data-tone="error"] {
-	color: var(--dsw-alias-state-error-primary, var(--dsw-alias-label-error, #dc2626));
-	background: rgba(220, 38, 38, 0.09);
-	background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #dc2626) 9%, transparent);
-}
-.ts-ghu-foot-meta {
-	margin-left: auto;
-	display: inline-flex;
+.ts-ghu-outcome-icon { flex-shrink: 0; margin-top: 2px; display: inline-flex; }
+.ts-ghu-outcome[data-tone="ok"] .ts-ghu-outcome-icon { color: var(--dsw-alias-state-success-primary, var(--dsw-static-green-500, #16a34a)); }
+.ts-ghu-outcome[data-tone="warn"] .ts-ghu-outcome-icon { color: var(--dsw-alias-state-warn-label, var(--dsw-static-yellow-500, #d97706)); }
+.ts-ghu-outcome[data-tone="error"] .ts-ghu-outcome-icon { color: var(--dsw-alias-state-error-primary, var(--dsw-alias-label-error, #dc2626)); }
+.ts-ghu-outcome[data-tone="busy"] .ts-ghu-outcome-icon { color: var(--dsw-alias-label-secondary); }
+.ts-ghu-outcome-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ts-ghu-outcome-title { font-size: 13px; font-weight: 500; line-height: 20px; color: var(--dsw-alias-label-primary); }
+.ts-ghu-outcome-detail { font-size: 12.5px; line-height: 18px; color: var(--dsw-alias-label-secondary); word-break: break-word; }
+.ts-ghu-fallback-mask {
+	position: fixed;
+	inset: 0;
+	z-index: 1000;
+	display: flex;
 	align-items: center;
-	gap: 5px;
-	font-size: 12px;
-	line-height: 1.5;
-	color: var(--dsw-alias-label-tertiary);
-	font-variant-numeric: tabular-nums;
-	white-space: nowrap;
+	justify-content: center;
+	padding: 16px;
+	background: rgba(0, 0, 0, 0.45);
 }
-.ts-ghu-foot-meta[data-tone="ok"] { color: var(--dsw-alias-state-success-primary, var(--dsw-static-green-500, #16a34a)); }
-.ts-ghu-skeleton {
-	height: 20px;
-	width: 96px;
-	border-radius: var(--dsw-radius-sm, 6px);
-	background: var(--dsw-alias-bg-layer-3, rgba(127, 127, 127, 0.14));
-	animation: ts-ghu-pulse 1.4s ease-in-out infinite;
+.ts-ghu-fallback-card {
+	width: min(460px, 100%);
+	padding: 20px;
+	border-radius: var(--dsw-radius-lg, 12px);
+	background: var(--dsw-alias-bg-layer-1, #fff);
+	border: 0.5px solid var(--dsw-alias-border-l2, rgba(127, 127, 127, 0.25));
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
 }
-.ts-ghu-skeleton-sm { height: 22px; width: 76px; }
+.ts-ghu-fallback-title { margin: 0; font-size: 15px; font-weight: 600; color: var(--dsw-alias-label-primary); }
+.ts-ghu-fallback-footer { display: flex; justify-content: flex-end; gap: 8px; }
 @keyframes ts-ghu-spin { to { transform: rotate(360deg); } }
-@keyframes ts-ghu-pulse { 0%, 100% { opacity: 0.5; } 50% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
-	.ts-ghu-spinner, .ts-ghu-skeleton { animation: none; }
+	.ts-ghu-spinner { animation: none; }
 }
 `
 
@@ -561,9 +557,15 @@ window.__ModuleLoader__.load({
       h('path', { key: 'a', d: 'M6 3.5h6.5V10' }),
       h('path', { key: 'b', d: 'M12.5 3.5L4.5 11.5' }),
     ])
-    const iconArrowRight = () => svgIcon(14, [
-      h('line', { key: 'l', x1: 2.5, y1: 8, x2: 13, y2: 8 }),
-      h('path', { key: 'p', d: 'M9.2 4.2L13.2 8l-4 3.8' }),
+    const iconArrowUp = () => svgIcon(13, [
+      h('path', { key: 'p', d: 'M8 2.5L13 7.5H10V13.5H6V7.5H3L8 2.5Z' }),
+    ])
+    const iconRefresh = () => svgIcon(13, [
+      h('path', { key: 'a', d: 'M13.5 8a5.5 5.5 0 1 1-1.35-3.6' }),
+      h('path', { key: 'b', d: 'M13.5 2.5v2.8h-2.8' }),
+    ])
+    const iconChevronRight = () => svgIcon(14, [
+      h('path', { key: 'p', d: 'M6 3.5L10.5 8L6 12.5' }),
     ])
     const iconCheck = () => svgIcon(14, [
       h('circle', { key: 'c', cx: 8, cy: 8, r: 6 }),
@@ -580,26 +582,106 @@ window.__ModuleLoader__.load({
       h('circle', { key: 'd', cx: 8, cy: 5.2, r: 0.6, fill: 'currentColor', stroke: 'none' }),
     ])
 
-    /** 插件详情页的 GitHub 版本区域；只在该 bundle 的页面渲染。 */
-    function GithubUpdateSection(props) {
+    function isTargetBundle(subject) {
+      return subject?.kind === 'bundle' && subject.pkg?.name === entryId
+    }
+
+    function isUpdateAvailable(state) {
+      return state.installed !== undefined && state.latest !== undefined
+        && compareVersions(state.latest.version, state.installed) > 0
+    }
+
+    /** 跨 plugins.detail.badge 与 plugins.detail.actions 共享的 GitHub 更新状态。 */
+    function createGithubUpdateStore() {
+      let state = {
+        phase: 'idle',
+        installed: undefined,
+        latest: undefined,
+        error: null,
+        flash: null,
+        dialog: null, // null | 'confirm' | 'running' | 'done'
+        outcomeTone: 'ok',
+        outcomeTitle: null,
+        outcomeDetail: null,
+      }
+      const listeners = new Set()
+      let flashTimer
+      const notify = () => { for (const listener of listeners) listener() }
+      const patch = (next) => {
+        state = { ...state, ...next }
+        notify()
+      }
+      const clearFlash = () => {
+        if (flashTimer !== undefined) {
+          clearTimeout(flashTimer)
+          flashTimer = undefined
+        }
+      }
+      const setFlash = (text) => {
+        clearFlash()
+        patch({ flash: text })
+        if (text !== null) {
+          flashTimer = setTimeout(() => {
+            flashTimer = undefined
+            patch({ flash: null })
+          }, 4000)
+        }
+      }
+      return {
+        subscribe(listener) {
+          listeners.add(listener)
+          return () => { listeners.delete(listener) }
+        },
+        getSnapshot: () => state,
+        patch,
+        setFlash,
+        dispose() {
+          clearFlash()
+          listeners.clear()
+        },
+      }
+    }
+
+    function renderDialog({ open, onClose, title, closeLabel, footer, children }) {
+      if (!open) return null
+      if (typeof Modal === 'function') {
+        return h(Modal, {
+          open: true,
+          onClose,
+          title,
+          closeLabel,
+          className: 'ts-ghu-dialog',
+          footer,
+        }, children)
+      }
+      return h('div', { className: 'ts-ghu-fallback-mask', role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
+        h('div', { className: 'ts-ghu-fallback-card' },
+          h('h4', { className: 'ts-ghu-fallback-title' }, title),
+          children,
+          h('div', { className: 'ts-ghu-fallback-footer' }, footer)))
+    }
+
+    /** 标题旁的「可更新」标签，与 DSH 原生 npm 更新标签保持一致。 */
+    function GithubUpdateBadge(props) {
+      const state = React.useSyncExternalStore(props.store.subscribe, props.store.getSnapshot)
+      if (!isTargetBundle(props.subject) || !isUpdateAvailable(state)) return null
+      const label = props.t('updateBadgeAvailable')
+      return typeof Tag === 'function'
+        ? h(Tag, { tone: 'info' }, label)
+        : h('span', { className: 'ts-ghu-tag' }, label)
+    }
+
+    /** 插件详情页顶部的 GitHub 更新按钮与原生风格更新弹窗。 */
+    function GithubUpdateActions(props) {
       const t = props.t
-      const target = props.subject?.kind === 'bundle' && props.subject.pkg?.name === 'dsh-shell'
-      const [state, setState] = React.useState({
-        phase: 'loading', installed: undefined, latest: undefined, error: null, note: null, noteTone: 'ok', confirming: false,
-      })
-      const patch = (next) => setState((current) => ({ ...current, ...next }))
-      // 手动检查已是最新时短暂提示 4 秒；使用 effect 管理定时器，卸载自动清理。
-      const [flash, setFlash] = React.useState(null)
-      React.useEffect(() => {
-        if (flash === null) return undefined
-        const timer = setTimeout(() => setFlash(null), 4000)
-        return () => clearTimeout(timer)
-      }, [flash])
+      const store = props.store
+      const target = isTargetBundle(props.subject)
+      const state = React.useSyncExternalStore(store.subscribe, store.getSnapshot)
 
       const check = React.useCallback(async (isCancelled = () => false, manual = false) => {
         if (!target) return
-        patch({ phase: 'checking', error: null, note: null, confirming: false })
-        setFlash(null)
+        store.setFlash(null)
+        store.patch({ phase: 'checking', error: null })
         let latest
         try {
           if (typeof fetch !== 'function') throw new Error('fetch unavailable')
@@ -617,34 +699,38 @@ window.__ModuleLoader__.load({
           if (isCancelled()) return
           props.log?.('github update check failed', error)
           const message = typeof error?.userMessage === 'string' ? error.userMessage.slice(0, 300) : t('updateUnavailable')
-          patch({ phase: 'ready', error: message })
+          store.patch({ phase: 'ready', error: message })
           return
         }
         if (isCancelled()) return
-        const nextInstalled = typeof latest.installed === 'string' ? latest.installed : undefined
-        patch({ phase: 'ready', installed: nextInstalled, latest, error: null })
+        const nextInstalled = typeof latest.installed === 'string' ? latest.installed : props.subject?.pkg?.version
+        store.patch({ phase: 'ready', installed: nextInstalled, latest, error: null })
         if (manual) {
           const newer = nextInstalled !== undefined && compareVersions(latest.version, nextInstalled) > 0
-          if (!newer) setFlash(t('updateUpToDate'))
+          if (!newer) store.setFlash(t('updateUpToDate'))
         }
-      }, [props, t, target])
+      }, [props, store, t, target])
 
       React.useEffect(() => {
         if (!target) return undefined
+        const current = store.getSnapshot()
+        if (current.phase !== 'idle') return undefined
         let cancelled = false
         void check(() => cancelled)
         return () => { cancelled = true }
       }, [target])
 
       if (!target) return null
-      const installed = state.installed
+      const installed = state.installed ?? props.subject?.pkg?.version
       const latest = state.latest
       const available = installed !== undefined && latest !== undefined && compareVersions(latest.version, installed) > 0
-      const upToDate = state.phase === 'ready' && state.error === null && installed !== undefined && latest !== undefined && !available
-      const busy = state.phase === 'loading' || state.phase === 'checking' || state.phase === 'updating'
-      const update = async () => {
-        if (!available || state.confirming !== true || typeof props.applyUpdate !== 'function') return
-        patch({ phase: 'updating', error: null, note: null })
+      const checking = state.phase === 'checking'
+      const updating = state.dialog === 'running'
+      const busy = checking || updating
+
+      const runUpdate = async () => {
+        if (!available || updating || typeof props.applyUpdate !== 'function') return
+        store.patch({ dialog: 'running', error: null, outcomeTitle: null, outcomeDetail: null })
         try {
           const answer = await props.applyUpdate(latest.version, latest.spec)
           if (!answer || answer.ok !== true) throw new Error(answer?.error?.message ?? 'update failed')
@@ -655,21 +741,31 @@ window.__ModuleLoader__.load({
             const failure = value?.result?.error
             throw new Error(failure?.diagnostic ?? failure?.code ?? 'update did not apply')
           }
-          patch({
+          const verTag = formatVersion(latest.version) ?? latest.version
+          store.patch({
             phase: 'ready',
-            confirming: false,
-            // 已安装目标版本后不再显示“立即更新”，即使页面还没重新挂载。
             installed: latest.version,
-            noteTone: application === 'restart-required' ? 'warn' : 'ok',
-            note: application === 'applied' ? t('updateApplied')
+            dialog: 'done',
+            outcomeTone: application === 'restart-required' ? 'warn' : 'ok',
+            outcomeTitle: (application === 'restart-required' ? t('updateRestartTitle') : t('updateAppliedTitle')).replace('{version}', verTag),
+            outcomeDetail: application === 'applied' ? t('updateApplied')
               : application === 'restart-required' ? t('updateRestart') : t('updateDone'),
           })
         } catch (error) {
           props.log?.('pluginManager.update failed', error)
-          // 显示宿主返回的具体原因，便于区分锁冲突、网络失败与规格拒绝。
           const detail = typeof error?.message === 'string' ? error.message.trim() : ''
-          patch({ phase: 'ready', confirming: false, error: `${t('updateFailed')}${detail === '' ? '' : ' ' + detail}`.slice(0, 300) })
+          store.patch({
+            phase: 'ready',
+            dialog: 'done',
+            outcomeTone: 'error',
+            outcomeTitle: t('updateFailed'),
+            outcomeDetail: detail === '' ? t('updateFailed') : detail.slice(0, 300),
+          })
         }
+      }
+
+      const closeDialog = () => {
+        if (!updating) store.patch({ dialog: null })
       }
 
       const repoName = typeof latest?.repository === 'string' && /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(latest.repository)
@@ -677,115 +773,117 @@ window.__ModuleLoader__.load({
       const repoUrl = `https://github.com/${repoName}`
       const commitHref = typeof latest?.commitUrl === 'string' && /^https:\/\//.test(latest.commitUrl)
         ? latest.commitUrl : (latest ? `${repoUrl}/commit/${latest.commit}` : repoUrl)
-      const badge = state.phase === 'updating' ? { state: 'busy', spin: true, label: t('updateBadgeUpdating') }
-        : state.phase === 'loading' || state.phase === 'checking' ? { state: 'busy', spin: true, label: t('updateBadgeChecking') }
-          : state.error !== null && latest === undefined ? { state: 'error', spin: false, label: t('updateBadgeFailed') }
-            : available ? { state: 'available', spin: false, label: t('updateBadgeAvailable') }
-              : upToDate ? { state: 'ok', spin: false, label: t('updateBadgeLatest') }
-                : null
-
-      const installedTag = formatVersion(installed)
-      const latestTag = formatVersion(latest?.version)
+      const installedTag = formatVersion(installed) ?? t('updateUnknown')
+      const latestTag = formatVersion(latest?.version) ?? ''
       const commitTime = formatCommitTime(latest?.publishedAt, t)
       const checkedTime = formatClockTime(latest?.checkedAt)
 
-      const versionBlock = state.phase === 'loading' && installedTag === null
-        ? h('div', { className: 'ts-ghu-versions' },
-            h('div', { className: 'ts-ghu-skeleton', 'aria-hidden': true }),
-            h('span', { className: 'ts-ghu-ver-sub' }, t('updateCheckingHint')))
-        : available
-          ? h('div', { className: 'ts-ghu-versions' },
-              h('div', { className: 'ts-ghu-ver-line' },
-                h('span', { className: 'ts-ghu-mono ts-ghu-ver-old' }, installedTag),
-                h('span', { className: 'ts-ghu-ver-arrow' }, iconArrowRight()),
-                h('span', { className: 'ts-ghu-mono ts-ghu-ver-new' }, latestTag)),
-              h('span', { className: 'ts-ghu-ver-sub' }, `${t('updateCurrent')} → ${t('updateLatest')}`))
-          : h('div', { className: 'ts-ghu-versions' },
-              h('div', { className: 'ts-ghu-ver-line' },
-                h('span', { className: 'ts-ghu-mono ts-ghu-ver-current' }, installedTag ?? t('updateUnknown'))),
-              h('span', { className: 'ts-ghu-ver-sub' },
-                busy ? t('updateCheckingHint')
-                  : upToDate ? t('updateSynced') : t('updateCurrent')))
+      const dialogBody = latest === undefined ? null
+        : state.dialog === 'confirm'
+          ? h('div', { className: 'ts-ghu-body', 'data-plugin-update': 'confirm' },
+              h('div', { className: 'ts-ghu-versions' },
+                h('span', { className: 'ts-ghu-ver ts-ghu-mono', 'data-old': '' }, installedTag),
+                iconChevronRight(),
+                h('span', { className: 'ts-ghu-ver ts-ghu-mono' }, latestTag)),
+              h('dl', { className: 'ts-ghu-facts' },
+                h('div', { className: 'ts-ghu-fact' },
+                  h('dt', null, t('updateSource')),
+                  h('dd', null,
+                    h('a', {
+                      className: 'ts-ghu-link ts-ghu-mono',
+                      href: repoUrl,
+                      target: '_blank',
+                      rel: 'noreferrer noopener',
+                      title: t('updateRepoLink'),
+                    }, `github.com/${repoName}`, iconExternal()),
+                    h('a', {
+                      className: 'ts-ghu-commit-chip ts-ghu-mono',
+                      href: commitHref,
+                      target: '_blank',
+                      rel: 'noreferrer noopener',
+                      title: t('updateCommitLink'),
+                    }, iconGitCommit(), latest.commit.slice(0, 7)),
+                    commitTime === null ? null : h('span', { className: 'ts-ghu-time', title: commitTime.title }, commitTime.label))),
+                typeof latest.commitMessage === 'string' && latest.commitMessage.trim() !== ''
+                  ? h('div', { className: 'ts-ghu-fact' },
+                      h('dt', null, t('updateCommit')),
+                      h('dd', null, h('span', { className: 'ts-ghu-commit-msg', title: latest.commitMessage }, latest.commitMessage)))
+                  : null),
+              h('p', { className: 'ts-ghu-text' },
+                t('updateConfirmHint').replace('{from}', installedTag).replace('{to}', latestTag)))
+          : state.dialog === 'running'
+            ? h('div', { className: 'ts-ghu-body', 'data-plugin-update': 'running' },
+                h('div', { className: 'ts-ghu-outcome', 'data-tone': 'busy', role: 'status' },
+                  h('span', { className: 'ts-ghu-outcome-icon' },
+                    typeof StateDot === 'function' ? h(StateDot, { state: 'ongoing', size: 14 }) : h('span', { className: 'ts-ghu-spinner', 'aria-hidden': true })),
+                  h('span', { className: 'ts-ghu-outcome-text' },
+                    h('span', { className: 'ts-ghu-outcome-title' }, t('updateBusy')),
+                    h('span', { className: 'ts-ghu-outcome-detail' }, t('updateBusyHint').replace('{version}', latestTag)))))
+            : h('div', { className: 'ts-ghu-body', 'data-plugin-update': 'done' },
+                h('div', {
+                  className: 'ts-ghu-outcome',
+                  'data-tone': state.outcomeTone,
+                  role: state.outcomeTone === 'error' ? 'alert' : 'status',
+                },
+                  h('span', { className: 'ts-ghu-outcome-icon' },
+                    state.outcomeTone === 'error' ? iconAlert() : state.outcomeTone === 'warn' ? iconInfo() : iconCheck()),
+                  h('span', { className: 'ts-ghu-outcome-text' },
+                    h('span', { className: 'ts-ghu-outcome-title' }, state.outcomeTitle),
+                    h('span', { className: 'ts-ghu-outcome-detail' }, state.outcomeDetail))))
 
-      const metaCol = state.phase === 'loading' && latest === undefined
-        ? h('div', { className: 'ts-ghu-meta-col' },
-            h('div', { className: 'ts-ghu-skeleton ts-ghu-skeleton-sm', 'aria-hidden': true }))
-        : latest === undefined ? null
-          : h('div', { className: 'ts-ghu-meta-col' },
-              h('a', {
-                className: 'ts-ghu-commit-chip ts-ghu-mono',
-                href: commitHref,
-                target: '_blank',
-                rel: 'noreferrer noopener',
-                title: t('updateCommitLink'),
-              }, iconGitCommit(), latest.commit.slice(0, 7), iconExternal()),
-              commitTime === null ? null : h('span', { className: 'ts-ghu-time', title: commitTime.title }, commitTime.label))
+      const dialogFooter = state.dialog === 'confirm'
+        ? [
+            h(Button, { key: 'cancel', variant: 'outline', onClick: closeDialog }, t('updateCancel')),
+            h(Button, { key: 'confirm', variant: 'primary', onClick: () => void runUpdate() }, t('updateConfirm')),
+          ]
+        : state.dialog === 'running'
+          ? h(Button, { variant: 'outline', disabled: true }, t('updateBusy'))
+          : state.outcomeTone === 'error' && available
+            ? [
+                h(Button, { key: 'close', variant: 'outline', onClick: closeDialog }, t('updateClose')),
+                h(Button, { key: 'retry', variant: 'primary', onClick: () => void runUpdate() }, t('updateRetry')),
+              ]
+            : h(Button, { variant: 'primary', onClick: closeDialog }, t('updateFinish'))
 
-      const commitRow = typeof latest?.commitMessage === 'string' && latest.commitMessage.trim() !== ''
-        ? h('div', { className: 'ts-ghu-commit-row' },
-            h('span', { className: 'ts-ghu-commit-label' }, t('updateCommit')),
-            h('span', { className: 'ts-ghu-commit-msg', title: latest.commitMessage }, latest.commitMessage))
-        : null
-
-      const confirmBox = state.confirming === true && latest !== undefined
-        ? h('div', { className: 'ts-ghu-confirm', role: 'region', 'aria-label': t('updateConfirm') },
-            h('div', { className: 'ts-ghu-confirm-head' },
-              h('p', { className: 'ts-ghu-confirm-title' }, t('updateConfirmTitle').replace('{version}', latestTag ?? latest.version)),
-              h('span', { className: 'ts-ghu-mono ts-ghu-time' }, latest.commit.slice(0, 7))),
-            h('p', { className: 'ts-ghu-confirm-desc' }, t('updateConfirmHint').replace('{version}', latestTag ?? latest.version)),
-            h('div', { className: 'ts-ghu-confirm-actions' },
-              h(Button, { variant: 'primary', disabled: busy, onClick: () => void update() },
-                state.phase === 'updating' ? t('updateBusy') : t('updateConfirm')),
-              h(Button, { variant: 'outline', disabled: busy, onClick: () => patch({ confirming: false }) }, t('updateCancel'))))
-        : null
-
-      const banner = state.error !== null
-        ? h('div', { className: 'ts-ghu-banner', 'data-tone': 'error', role: 'alert' },
-            h('span', { className: 'ts-ghu-banner-icon' }, iconAlert()),
-            h('span', null, state.error))
-        : state.note !== null
-          ? h('div', { className: 'ts-ghu-banner', 'data-tone': state.noteTone, role: 'status' },
-              h('span', { className: 'ts-ghu-banner-icon' }, state.noteTone === 'warn' ? iconInfo() : iconCheck()),
-              h('span', null, state.note))
+      const statusNote = state.error !== null && state.dialog === null
+        ? h('span', { className: 'ts-ghu-note', 'data-tone': 'error', role: 'alert', title: state.error },
+            iconAlert(),
+            h('span', { className: 'ts-ghu-note-text' }, state.error))
+        : state.flash !== null
+          ? h('span', { className: 'ts-ghu-note', 'data-tone': 'ok', role: 'status' },
+              iconCheck(),
+              h('span', { className: 'ts-ghu-note-text' }, state.flash))
           : null
 
-      const footMeta = flash !== null
-        ? h('span', { className: 'ts-ghu-foot-meta', 'data-tone': 'ok', role: 'status' }, iconCheck(), flash)
-        : state.phase === 'updating'
-          ? h('span', { className: 'ts-ghu-foot-meta', role: 'status' }, t('updateBusyHint'))
-          : checkedTime !== null
-            ? h('span', { className: 'ts-ghu-foot-meta' }, t('updateCheckedAt').replace('{time}', checkedTime))
-            : null
-
-      const actions = state.confirming === true ? null : h('div', { className: 'ts-actions' },
+      return h(React.Fragment, null,
         available
-          ? h(Button, { variant: 'primary', disabled: busy, onClick: () => patch({ confirming: true, note: null, error: null }) }, t('updateNow'))
+          ? h(Button, {
+              variant: 'primary',
+              size: 'md',
+              className: 'ts-ghu-action',
+              icon: iconArrowUp(),
+              disabled: busy,
+              onClick: () => store.patch({ dialog: 'confirm', error: null }),
+            }, t('updateNow').replace('{version}', latest.version))
           : null,
-        h(Button, { variant: 'outline', disabled: busy, onClick: () => void check(undefined, true) },
-          state.phase === 'checking' || state.phase === 'loading' ? t('updateChecking') : t('updateCheck')),
-        footMeta)
-
-      return h('section', { className: 'ts-section', 'data-section': 'github-update' },
-        h('div', { className: 'ts-ghu-header' },
-          h('div', { className: 'ts-ghu-title-group' },
-            h('h4', { className: 'ts-title' }, t('updateTitle')),
-            badge === null ? null : h('span', { className: 'ts-ghu-badge', 'data-state': badge.state },
-              h('span', { className: badge.spin ? 'ts-ghu-spinner' : 'ts-ghu-badge-dot', 'aria-hidden': true }),
-              badge.label)),
-          h('a', {
-            className: 'ts-ghu-repo ts-ghu-mono',
-            href: repoUrl,
-            target: '_blank',
-            rel: 'noreferrer noopener',
-            title: t('updateRepoLink'),
-          }, repoName, iconExternal())),
-        h('p', { className: 'ts-desc' }, t('updateDesc')),
-        h('div', { className: 'ts-panel' },
-          h('div', { className: 'ts-ghu-hero' }, versionBlock, metaCol),
-          commitRow,
-          confirmBox,
-          banner),
-        actions)
+        h(Button, {
+          variant: 'outline',
+          size: 'md',
+          className: 'ts-ghu-action',
+          icon: checking ? h('span', { className: 'ts-ghu-spinner', 'aria-hidden': true }) : iconRefresh(),
+          disabled: busy,
+          title: checkedTime !== null ? t('updateCheckedAt').replace('{time}', checkedTime) : undefined,
+          onClick: () => void check(undefined, true),
+        }, checking ? t('updateChecking') : t('updateCheck')),
+        statusNote,
+        renderDialog({
+          open: state.dialog !== null && latest !== undefined,
+          onClose: closeDialog,
+          title: t('updateTitle'),
+          closeLabel: t('updateClose'),
+          footer: dialogFooter,
+          children: dialogBody,
+        }))
     }
 
     function apply(ctx) {
@@ -1005,14 +1103,25 @@ window.__ModuleLoader__.load({
           locale: namespace,
         }, ShellConfigPage))))
 
-      // 插件详情页的 GitHub 版本卡片；通过可选注入按需挂载，更新仍由 DSH 插件管理器执行。
+      // 插件详情页顶部的 GitHub 更新按钮与标题徽标；参考 DSH 原生 npm 更新样式，
+      // 通过可选注入按需挂载到 plugins.detail.actions / plugins.detail.badge。
       const registerGithubUpdate = (targetCtx) => {
-        targetCtx.effect(() => targetCtx.slots.inject('plugins.detail.section', () => targetCtx.slots.register({
-          name: 'plugins.detail.section',
-          id: 'dsh-shell-github-update',
-          order: 20,
+        const updateStore = createGithubUpdateStore()
+        targetCtx.effect(() => () => updateStore.dispose())
+        targetCtx.effect(() => targetCtx.slots.inject('plugins.detail.badge', () => targetCtx.slots.register({
+          name: 'plugins.detail.badge',
+          id: 'dsh-shell-github-update-badge',
+          order: 10,
+          locale: namespace,
+          inject: () => ({ store: updateStore }),
+        }, GithubUpdateBadge)))
+        targetCtx.effect(() => targetCtx.slots.inject('plugins.detail.actions', () => targetCtx.slots.register({
+          name: 'plugins.detail.actions',
+          id: 'dsh-shell-github-update-actions',
+          order: 10,
           locale: namespace,
           inject: () => ({
+            store: updateStore,
             applyUpdate: async (version, spec) => {
               const manager = targetCtx.remote?.pluginManager
               if (manager === undefined || typeof manager.updateBundle !== 'function') throw new Error('pluginManager unavailable')
@@ -1020,7 +1129,7 @@ window.__ModuleLoader__.load({
             },
             log: (label, error) => console.error('[dsh-shell]', label, error),
           }),
-        }, GithubUpdateSection)))
+        }, GithubUpdateActions)))
       }
       if (typeof ctx.inject === 'function') {
         ctx.inject(['remote', pluginManagerServiceKey(ctx)], (pmCtx) => {
