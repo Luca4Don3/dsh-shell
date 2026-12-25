@@ -5,7 +5,7 @@
 
 English | [中文](README.zh-CN.md)
 
-Selects the shell for DSH agent commands and the `minimal` persistent terminal. v0.6.17 supports DSH `0.2.2-rc.1` through `0.2.2-rc.5`, `0.2.3-alpha.2` through `0.2.3-alpha.4`, `0.3.0-alpha.1` through `0.3.0-rc.5`, and `0.4.0-alpha.1`. The installer checks the exact versions listed in `engines.dsh`.
+Selects the shell for DSH agent commands and the `minimal` persistent terminal. v0.6.18 supports DSH `0.2.2-rc.1` through `0.2.2-rc.5`, `0.2.3-alpha.2` through `0.2.3-alpha.4`, `0.3.0-alpha.1` through `0.3.0-rc.5`, and `0.4.0-alpha.1`. The installer checks the exact versions listed in `engines.dsh`.
 
 ## Modes
 
@@ -92,6 +92,7 @@ The `github:` spec downloads over HTTPS from codeload.github.com; an npm mirror 
 - v0.6.5 is a release-only bump used to verify the detail page's "Update now" path on 0.6.4.
 - v0.6.7 is a release-only bump used to verify the post-update state on 0.6.6.
 - v0.6.9 is a release-only bump used to verify the single-executor update path on 0.6.8.
+- v0.6.18 is a release-only bump: the package now ships the MITNC-1.1 license (`LicenseRef-MITNC-1.1`, source-available and not OSI open source). Runtime and API behavior are unchanged; the version bump lets installed bundles pick up the license change through the version-aware GitHub update check.
 - v0.6.17 moves GitHub update controls to the top of the plugin detail page (`plugins.detail.actions` and `plugins.detail.badge`) matching DSH's native npm update style: shows an `Update available` tag beside the title, a primary `Upgrade to {version}` button and `Check for updates` button in the hero action bar, and uses DSH's native `Modal` for the version-transition confirmation, progress, and outcome dialog.
 - v0.6.16 keeps runtime state across hot updates: (1) preserves the Auto (`auto-review`) permission preset — the official permission presets depend on the `shell` service, so hot-updating `dsh-shell` unloads `auto-review`, which rewrites every Auto session to `danger-full-access`; Auto sessions (including delegated subagent `approval: 'never'` overrides) are now snapshotted when `dsh-shell` or its `shell` provider goes down and restored once the new version is up and Auto is registered again (in-memory, scoped per Cordis root, 10-minute expiry; manually disabling `auto-review` or switching a session to another preset is not overridden); (2) preserves the Auto-mode runtime `liveSelection` (and terminal state file) across hot updates, and updates the terminal state file on `clearLive()`.
 - v0.6.15 hardens backward and forward compatibility: widens Cordis/Loader/Schemastery peer ranges (`~4.2.0-alpha.1`, `~1.2.0-alpha.1`, `~3.20.0-alpha.1`) so `0.2.3-alpha.3` through `0.3.0-alpha.1` prereleases match; declares `@deepseek-ai/dsh-api-remotes` explicitly in `dsh.client.inject`; decouples `client.js` so `remote.pluginManager` is injected optionally (keeping the Shell settings page usable on hosts without `pluginManager`) and auto-selects `remote:pluginManager` on Cordis 4.2.2+ vs `remote.pluginManager` on older hosts; maps legacy `shell: 'live'` profiles from `v0.3.23`/`v0.3.24` to `auto`; and adds a real-Cordis `test/native-client.test.mjs` suite to the CI host matrix. Note: GitHub `spec` hot-updates require DSH `0.2.2-rc.2` or later (on `0.2.2-rc.1` version checks still work, while updating requires CLI/manual reinstall).
