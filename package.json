@@ -2,7 +2,7 @@
   "name": "dsh-shell",
   "description": "Select the shell for DSH agent commands and persistent terminals",
   "version": "0.6.17",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Luca4Don3/dsh-shell.git"

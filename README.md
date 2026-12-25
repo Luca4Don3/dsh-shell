@@ -1,6 +1,7 @@
 # dsh-shell
 
 [![Tests](https://github.com/Luca4Don3/dsh-shell/actions/workflows/test.yml/badge.svg)](https://github.com/Luca4Don3/dsh-shell/actions/workflows/test.yml)
+[![License: MITNC-1.1](https://img.shields.io/badge/License-MITNC--1.1-red.svg)](LICENSE)
 
 English | [中文](README.zh-CN.md)
 
@@ -137,4 +138,4 @@ Use a complete DSH directory containing its complete `node_modules`, including t
 
 ## License
 
-[MIT](LICENSE)
+[MITNC-1.1](LICENSE) (`LicenseRef-MITNC-1.1`)
