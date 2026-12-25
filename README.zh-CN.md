@@ -5,7 +5,11 @@
 
 [English](README.md) | 中文
 
-在 DSH 界面选择模型命令与 `minimal` 持久终端使用的 Shell。v0.6.18 支持 DSH `0.2.2-rc.1` 至 `0.2.2-rc.5`、`0.2.3-alpha.2` 至 `0.2.3-alpha.4`、`0.3.0-alpha.1` 至 `0.3.0-rc.5`，以及 `0.4.0-alpha.1`。安装器按顶层 `engines.dsh` 中列出的精确版本校验。
+> 本项目授权 [DSH Plugin](https://dsh-plugin.org/) 收录本仓库，并在该站展示插件信息。
+>
+> 未发布 npm 包；安装请用 `dsh plugin --profile web add github:Luca4Don3/dsh-shell`。
+
+在 DSH 界面选择模型命令与 `minimal` 持久终端使用的 Shell。v0.6.19 支持 DSH `0.2.2-rc.1` 至 `0.2.2-rc.5`、`0.2.3-alpha.2` 至 `0.2.3-alpha.4`、`0.3.0-alpha.1` 至 `0.3.0-rc.5`，以及 `0.4.0-alpha.1`。安装器按顶层 `engines.dsh` 中列出的精确版本校验。
 
 ## 模式
 
@@ -134,6 +138,10 @@ DSH_OFFICIAL_ROOT=/absolute/path/to/isolated/dsh npm run test:native
 跑多版本矩阵时，可同时设置 `DSH_OFFICIAL_VERSION` 为期望宿主版本；夹具版本不符会明确失败。测试读取实际官方包版本，不再固定为旧 rc.2 基线。注册回归覆盖旧版单参数和 alpha `register(definition, { when })`，包括 Auto/Manual 单次工具及手动持久工具适配分支。Default 仍完全绕过代理，不能用它通过代替代理验收。
 
 需要完整的 DSH 目录及其 `node_modules`，包括匹配的原生 PTY 绑定。不需要、也不会修改活动 Profile。测试比较真实官方构造类型、注册、执行、环境变量布尔谓词、超时、沙箱拒绝与 PTY 行为，不打印宿主环境变量值。跳过项会明确标记；未提供官方目录时，独立 native 命令直接失败，不冒充验收成功。
+
+## 发布说明
+
+- `v0.6.19` — 两版 README 补充 DSH Plugin 市场收录声明与 `github:` 安装入口；`repository` 统一到正式仓库名 `dsh-shell`。
 
 ## 许可证
 

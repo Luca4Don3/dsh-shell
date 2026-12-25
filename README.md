@@ -5,7 +5,13 @@
 
 English | [中文](README.zh-CN.md)
 
-Selects the shell for DSH agent commands and the `minimal` persistent terminal. v0.6.18 supports DSH `0.2.2-rc.1` through `0.2.2-rc.5`, `0.2.3-alpha.2` through `0.2.3-alpha.4`, `0.3.0-alpha.1` through `0.3.0-rc.5`, and `0.4.0-alpha.1`. The installer checks the exact versions listed in `engines.dsh`.
+> 本项目授权 [DSH Plugin](https://dsh-plugin.org/) 收录本仓库，并在该站展示插件信息。
+>
+> This project authorizes [DSH Plugin](https://dsh-plugin.org/) to list this repository and display its plugin information on that site.
+>
+> Not published to npm; install with `dsh plugin --profile web add github:Luca4Don3/dsh-shell`.
+
+Selects the shell for DSH agent commands and the `minimal` persistent terminal. v0.6.19 supports DSH `0.2.2-rc.1` through `0.2.2-rc.5`, `0.2.3-alpha.2` through `0.2.3-alpha.4`, `0.3.0-alpha.1` through `0.3.0-rc.5`, and `0.4.0-alpha.1`. The installer checks the exact versions listed in `engines.dsh`.
 
 ## Modes
 
@@ -136,6 +142,10 @@ DSH_OFFICIAL_ROOT=/absolute/path/to/isolated/dsh npm run test:native
 For a release matrix, set `DSH_OFFICIAL_VERSION` to the expected DSH version as well as `DSH_OFFICIAL_ROOT`; a mismatched fixture fails explicitly. The tests read the installed official package versions rather than assuming the old rc.2 baseline. Registration regressions cover the legacy one-argument call and alpha `register(definition, { when })`, including Auto/Manual one-shot and manual persistent adapter paths. Default remains a bypass, not evidence that those proxies work.
 
 Use a complete DSH directory containing its complete `node_modules`, including the matching native PTY bindings. No active profile is needed or modified. Tests compare actual official constructors, registrations, execution, environment predicates, timeout, sandbox denial and PTY behavior. They never dump ambient environment values. Native test skips are explicit; without the root, the native-only command fails rather than claiming acceptance.
+
+## Release notes
+
+- `v0.6.19` — Both READMEs now carry the DSH Plugin market listing statement and the `github:` install entry; `repository` points at the canonical `dsh-shell` repo.
 
 ## License
 
