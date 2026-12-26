@@ -49,3 +49,17 @@ test('DSH version ranges stay consistent across package.json and CI host matrix'
     assert.ok(versions.has(version), `CI host matrix version ${version} is missing from engines.dsh`)
   }
 })
+
+test('READMEs follow the engines.dsh host range and the package version', () => {
+  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+  const versions = pkg.engines.dsh.split('||').map(part => part.trim()).filter(Boolean)
+  const latest = versions[versions.length - 1]
+  const readmes = [
+    { name: 'README.md', text: readFileSync(new URL('../README.md', import.meta.url), 'utf8') },
+    { name: 'README.zh-CN.md', text: readFileSync(new URL('../README.zh-CN.md', import.meta.url), 'utf8') },
+  ]
+  for (const { name, text } of readmes) {
+    assert.ok(text.includes(`v${pkg.version}`), `${name} must state the package version v${pkg.version}`)
+    assert.ok(text.includes(latest), `${name} must state the latest supported DSH version ${latest}`)
+  }
+})

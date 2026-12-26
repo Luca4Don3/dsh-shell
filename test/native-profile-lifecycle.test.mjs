@@ -65,18 +65,20 @@ if (official.skip) {
   test('the current install manifest is accepted on the target releases and rejects out-of-range hosts', () => {
     const original = structuredClone(manifest)
     assert.equal(getDshRuntimeVersion(), official.version)
-    const supported = ['0.2.2-rc.1', '0.2.2-rc.2', '0.2.2-rc.3', '0.2.2-rc.4', '0.2.2-rc.5', '0.2.3-alpha.2',
-      '0.2.3-alpha.3', '0.2.3-alpha.4', '0.3.0-alpha.1', '0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3', '0.3.0-rc.4',
-      '0.3.0-rc.5', '0.4.0-alpha.1', '0.4.0-alpha.2']
+    // engines.dsh is the single source of truth; never keep a second hand-written list here.
+    const supported = manifest.engines.dsh.split('||').map(part => part.trim()).filter(Boolean)
     const range = supported.join(' || ')
-    assert.equal(manifest.engines.dsh, range)
+    assert.ok(supported.length > 0, 'engines.dsh must list at least one host version')
+    assert.equal(range, manifest.engines.dsh)
     assert.equal(manifest.peerDependencies['@deepseek-ai/dsh'], range)
     assert.equal(manifest.peerDependenciesMeta['@deepseek-ai/dsh'].optional, true)
     assert.equal(evaluatePluginCompatibility(manifest), undefined)
     for (const version of supported) {
       assert.equal(evaluatePluginCompatibility(manifest, {}, version), undefined)
     }
-    for (const version of ['0.2.1-rc.3', '0.2.2-alpha.2', '0.2.2-rc.6', '0.2.2', '0.2.3-alpha.1', '0.3.0-rc.6', '0.3.0', '0.4.0-alpha.3', '0.4.0']) {
+    const outOfRange = ['0.2.1-rc.3', '0.2.2-alpha.2', '0.2.2-rc.6', '0.2.2', '0.2.3-alpha.1', '0.3.0-rc.6', '0.3.0', '0.4.0-alpha.3', '0.4.0']
+    for (const version of outOfRange) {
+      assert.ok(!supported.includes(version), version + ' must stay outside engines.dsh')
       assert.deepEqual(evaluatePluginCompatibility(manifest, {}, version)?.requirements, { 'engines.dsh': range })
     }
     assert.deepEqual(manifest, original)

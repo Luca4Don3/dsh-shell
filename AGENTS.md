@@ -10,9 +10,9 @@
 ## 版本与升级纪律
 
 - **发布包内容变化必须升版本**：插件详情页的升级入口只按 SemVer 比较，版本号相同的内容变化不会触发更新提示。凡进入 `package.json#files` 的内容（`client.js`、各 `.mjs`、`cordis.patch.yml`、`README.md`、`README.zh-CN.md`、`docs/`、`locale/`、`icon.svg`、`LICENSE` 等）发生实质变化——功能、修复、许可、面向用户的说明——都必须同时提升 `version`；不进入发布包的文件（`AGENTS.md`、`CONTRIBUTING.md`、`test/`、`.github/`、`scripts/`）改动无需发版。
-- **版本提升的完整动作**：`package.json#version` → 两版 README 的版本声明 → `README.md` 的 Release notes 与 `README.zh-CN.md` 的「发布说明」各加一条本版本条目 → 跑 `npm run check` 与 `npm test` → 提交 → 打轻量 tag `vX.Y.Z` → 推送 `main` 与 tag。仓库无 lockfile，无需同步锁文件。`main` 受保护：仓库所有者可绕过（`enforce_admins=false`），其他人必须通过 PR，且 `test (macos-latest)`、`test (windows-latest)` 两个必需检查全绿。
-- **新增 DSH 宿主版本**：必须同步三处——`package.json#engines.dsh`、`.github/workflows/test.yml` 的 `dsh` matrix、两版 README 的版本支持范围。`test/bundle.test.mjs` 会校验 matrix 中每个版本都在 `engines.dsh` 内，且 `@deepseek-ai/dsh` 与所有 `@deepseek-ai/dsh-*` 的 peerDependencies 必须与 `engines.dsh` 字符串完全一致。逐版本在隔离官方树上核对后再声明，不靠「CI 没报错」推断兼容。
+- **版本提升按 `CONTRIBUTING.md` 的发布流程执行**：发布包内容变化必须升版本；同步项以 `npm test` 的失败项为准，不依赖记忆或文档清单。`main` 受保护：仓库所有者可绕过（`enforce_admins=false`），其他人必须通过 PR 且分支保护的必需检查全绿。
+- **宿主兼容范围以 `engines.dsh` 为单一事实源**：CI 矩阵、README、peer 依赖与测试期望都不得各自维护手写清单，必须由 `npm test` 自动校验一致性；新增宿主时先改 `engines.dsh`，让检查失败项提示还差哪里。逐版本在隔离官方安装上通过宿主测试后再声明，不以「CI 没报错」或 peer 范围可解析推断兼容。
 - **已安装副本只走应用内升级**：使用插件详情页的应用内升级入口。不要在运行中直接替换 profile 下的 `node_modules`：手动替换后磁盘版本会领先运行版本，管理器会以「x is not a version newer than the installed x」拒绝同版本安装，界面也会按运行版本给出无效的升级按钮。确需手动安装（`link:` 或隔离验证）时，装完立即重启，不要再用界面升级同一版本。
 - **热更新回归**：包内升级会卸载并重挂宿主相关的服务；必须确认权限预设不被改写、运行时的选择与终端状态保留，并用插件页自带的更新入口实际验证一次升级路径。
-- **CI 注意**：`Tests` 在 push 与 pull_request 都会触发，tag push 也会触发。`macos-latest` 的 runner 排队过久会被取消，取消结果计入 `statusCheckRollup`，可能让 PR 的必需检查失败；遇到时重跑该 run 或推进新提交，不要把取消当成代码失败。
+- **CI 注意**：`Tests` 在分支 push 与 pull_request 触发（tag push 不再触发），同一 ref 的旧运行会被 concurrency 取消。`macos-latest` 的 runner 排队过久会被取消，取消结果计入 `statusCheckRollup`，可能让 PR 的必需检查失败；遇到时重跑该 run 或推进新提交，不要把取消当成代码失败。
 - 本文件是仓库里唯一的 agent 指令来源；根目录与 `.github/` 下的其它指令文件都是指向本文件的软链接，只维护本文件，不要复制内容。
