@@ -11,7 +11,7 @@ English | [中文](README.zh-CN.md)
 >
 > Not published to npm; install with `dsh plugin --profile web add github:Luca4Don3/dsh-shell`.
 
-Selects the shell for DSH agent commands and the `minimal` persistent terminal. v0.6.19 supports DSH `0.2.2-rc.1` through `0.2.2-rc.5`, `0.2.3-alpha.2` through `0.2.3-alpha.4`, `0.3.0-alpha.1` through `0.3.0-rc.5`, and `0.4.0-alpha.1`. The installer checks the exact versions listed in `engines.dsh`.
+Selects the shell for DSH agent commands and the `minimal` persistent terminal. v0.6.20 supports DSH `0.2.2-rc.1` through `0.2.2-rc.5`, `0.2.3-alpha.2` through `0.2.3-alpha.4`, `0.3.0-alpha.1` through `0.3.0-rc.5`, and `0.4.0-alpha.1` through `0.4.0-alpha.2`. The installer checks the exact versions listed in `engines.dsh`.
 
 ## Modes
 
@@ -133,7 +133,7 @@ For rollback, first choose the previous Auto/manual selection, collect or cancel
 
 ## Verification
 
-CI runs the shell regression fixtures on macOS and Windows. The official-host matrix on Linux runs `npm run test:host` against DSH `0.2.2-rc.5`, `0.2.3-alpha.2` through `0.2.3-alpha.4`, `0.3.0-alpha.1`, `0.3.0-rc.1` through `0.3.0-rc.5`, and `0.4.0-alpha.1` to verify linked installation, approval names, and assembly. To run the full suite with real process, sandbox and PTY checks, use:
+CI runs the shell regression fixtures on macOS and Windows. The official-host matrix on Linux runs `npm run test:host` against DSH `0.2.2-rc.5`, `0.2.3-alpha.2` through `0.2.3-alpha.4`, `0.3.0-alpha.1`, `0.3.0-rc.1` through `0.3.0-rc.5`, and `0.4.0-alpha.1` through `0.4.0-alpha.2` to verify linked installation, approval names, and assembly. To run the full suite with real process, sandbox and PTY checks, use:
 
 ```sh
 DSH_OFFICIAL_ROOT=/absolute/path/to/isolated/dsh npm run test:native
@@ -145,6 +145,7 @@ Use a complete DSH directory containing its complete `node_modules`, including t
 
 ## Release notes
 
+- `v0.6.20` — adds DSH `0.4.0-alpha.2` (npm `alpha`) and extends the Cordis, Loader and Schemastery peer ranges to its `~4.2.2-alpha.4`, `~1.2.2-alpha.4` and `~3.20.2-alpha.4` lines. The bundle imports no package that alpha.2 adds (`dsh-client-commands`, `dsh-client-input-trigger`, `dsh-session-search`, `dsh-session-search-sqlite`, `dsh-util-text-detection`); the changed files in the imported packages are declaration formatting, minified client bundles and subprocess type surfaces, so the executor, terminal, persistent terminal and preset adapters need no runtime change. Verified on an isolated pinned tree: host 44/45 (the only skip is the pinned v0.2 legacy blob). Note that DSH `0.4.0-alpha.2` itself declares Node `^24.22.3 || >=26.13.1`.
 - `v0.6.19` — Both READMEs now carry the DSH Plugin market listing statement and the `github:` install entry; `repository` points at the canonical `dsh-shell` repo.
 
 ## License

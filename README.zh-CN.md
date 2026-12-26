@@ -9,7 +9,7 @@
 >
 > 未发布 npm 包；安装请用 `dsh plugin --profile web add github:Luca4Don3/dsh-shell`。
 
-在 DSH 界面选择模型命令与 `minimal` 持久终端使用的 Shell。v0.6.19 支持 DSH `0.2.2-rc.1` 至 `0.2.2-rc.5`、`0.2.3-alpha.2` 至 `0.2.3-alpha.4`、`0.3.0-alpha.1` 至 `0.3.0-rc.5`，以及 `0.4.0-alpha.1`。安装器按顶层 `engines.dsh` 中列出的精确版本校验。
+在 DSH 界面选择模型命令与 `minimal` 持久终端使用的 Shell。v0.6.20 支持 DSH `0.2.2-rc.1` 至 `0.2.2-rc.5`、`0.2.3-alpha.2` 至 `0.2.3-alpha.4`、`0.3.0-alpha.1` 至 `0.3.0-rc.5`，以及 `0.4.0-alpha.1` 至 `0.4.0-alpha.2`。安装器按顶层 `engines.dsh` 中列出的精确版本校验。
 
 ## 模式
 
@@ -129,7 +129,7 @@ dsh plugin --profile web add /absolute/path/to/dsh-shell
 
 ## 验证
 
-CI 在 macOS 和 Windows 运行 Shell 回归，并在 Linux 上用官方 `0.2.2-rc.5`、`0.2.3-alpha.2` 至 `0.2.3-alpha.4`、`0.3.0-alpha.1`、`0.3.0-rc.1` 至 `0.3.0-rc.5` 以及 `0.4.0-alpha.1` 运行 `npm run test:host`，覆盖本地链接加载、审批名称和装配。完整套件还检查真实子进程、沙箱和 PTY，可用以下命令运行。
+CI 在 macOS 和 Windows 运行 Shell 回归，并在 Linux 上用官方 `0.2.2-rc.5`、`0.2.3-alpha.2` 至 `0.2.3-alpha.4`、`0.3.0-alpha.1`、`0.3.0-rc.1` 至 `0.3.0-rc.5` 以及 `0.4.0-alpha.1` 至 `0.4.0-alpha.2` 运行 `npm run test:host`，覆盖本地链接加载、审批名称和装配。完整套件还检查真实子进程、沙箱和 PTY，可用以下命令运行。
 
 ```sh
 DSH_OFFICIAL_ROOT=/absolute/path/to/isolated/dsh npm run test:native
@@ -141,6 +141,7 @@ DSH_OFFICIAL_ROOT=/absolute/path/to/isolated/dsh npm run test:native
 
 ## 发布说明
 
+- `v0.6.20` — 新增 DSH `0.4.0-alpha.2`（npm `alpha`），并把 Cordis、Loader、Schemastery 的 peer 范围扩展到对应的 `~4.2.2-alpha.4`、`~1.2.2-alpha.4`、`~3.20.2-alpha.4`。alpha.2 新增的 5 个包（`dsh-client-commands`、`dsh-client-input-trigger`、`dsh-session-search`、`dsh-session-search-sqlite`、`dsh-util-text-detection`）本插件均未导入；导入包内的变化集中在声明格式、压缩后的客户端产物与 subprocess 类型面，执行器、终端、持久终端与预设适配无需运行时改动。已在隔离固定树验收：host 44/45（唯一跳过为固定 v0.2 legacy blob）。注意 DSH `0.4.0-alpha.2` 自身声明 Node `^24.22.3 || >=26.13.1`。
 - `v0.6.19` — 两版 README 补充 DSH Plugin 市场收录声明与 `github:` 安装入口；`repository` 统一到正式仓库名 `dsh-shell`。
 
 ## 许可证
