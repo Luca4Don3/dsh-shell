@@ -76,7 +76,7 @@ if (official.skip) {
     for (const version of supported) {
       assert.equal(evaluatePluginCompatibility(manifest, {}, version), undefined)
     }
-    const outOfRange = ['0.2.1-rc.3', '0.2.2-alpha.2', '0.2.2-rc.6', '0.2.2', '0.2.3-alpha.1', '0.3.0-rc.6', '0.3.0', '0.4.0-alpha.3', '0.4.0']
+    const outOfRange = ['0.2.1-rc.3', '0.2.2-alpha.2', '0.2.2-rc.6', '0.2.2', '0.2.3-alpha.1', '0.3.0-rc.6', '0.3.0', '0.4.0-rc.2', '0.4.0']
     for (const version of outOfRange) {
       assert.ok(!supported.includes(version), version + ' must stay outside engines.dsh')
       assert.deepEqual(evaluatePluginCompatibility(manifest, {}, version)?.requirements, { 'engines.dsh': range })
