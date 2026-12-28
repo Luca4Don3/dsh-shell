@@ -76,6 +76,7 @@ class ShellSelection extends Service {
     this.startupRecord = { signature, selected: this.selected, liveSelection: this.liveSelection }
     startupSelections.set(root, this.startupRecord)
     this.report = report
+    this._listeners = new Set()
     // 官方 terminal-bash 读取一次配置中的 shellPath；状态文件让每次 spawn 的
     // 引导脚本读到当前选择，因此新终端可以在不重启、不加载预设内 dsh-shell
     // 模块的情况下跟随运行时切换。
@@ -113,6 +114,23 @@ class ShellSelection extends Service {
     return choices
   }
 
+  onChange(listener) {
+    this._listeners.add(listener)
+    return () => {
+      this._listeners.delete(listener)
+    }
+  }
+
+  _notifyChange() {
+    for (const listener of [...this._listeners]) {
+      try {
+        listener(this.current())
+      } catch (error) {
+        this.report(`dsh-shell: selection change listener failed (${error?.message ?? error})`)
+      }
+    }
+  }
+
   setLive(id) {
     if (!this.live) throw new Error('dsh-shell: live switching is not enabled')
     const choice = this.available.find(item => item.id === id)
@@ -129,6 +147,7 @@ class ShellSelection extends Service {
         this.report(`dsh-shell: cannot update the terminal shell state (${error.message}); new terminals keep the previous shell`)
       }
     }
+    this._notifyChange()
     return next
   }
 
@@ -142,7 +161,21 @@ class ShellSelection extends Service {
         this.report(`dsh-shell: cannot update the terminal shell state (${error.message}); new terminals keep the previous shell`)
       }
     }
+    this._notifyChange()
   }
+}
+
+export function buildSystemPromptText(selection) {
+  const { id, dialect } = selection.selected
+  const currentShell = selection.current().shell ?? 'bash'
+  // The shipped tool keeps its official name; say which shell actually runs so
+  // the model does not write the wrong syntax.
+  const guidance = selection.live
+    ? `The one-shot shell tool keeps the official name bash but runs ${currentShell} at runtime; changing the current shell in Settings takes effect for the next one-shot command and new terminals. Write ${currentShell} syntax inside command. Existing persistent terminals keep the shell they started with.`
+    : id === 'wsl'
+    ? 'The one-shot tool runs Bash inside the selected WSL distribution. Write Bash commands and Linux paths inside command. The workdir parameter must use a Windows host path; it is converted inside the distribution.'
+    : `The model-facing shell tool keeps the official name bash but runs ${selection.selected.label ?? id} (${dialect} syntax). Write ${selection.selected.shell ?? dialect} syntax inside command.`
+  return `${guidance} The minimal preset also provides a persistent shell tool whose state survives calls; the one-shot tool starts a fresh shell for each call.`
 }
 
 // The selected executor and this selection service are separate Loader entries in 0.4.x.
@@ -161,18 +194,21 @@ export function apply(ctx, config) {
   ctx.logger.info(`available agent shells: ${selection.available.map(item => item.id).join(', ')}`)
   // Native presets and tools already supply their official guidance.
   if (selection.selected.id === 'default') return
-  const { id, dialect } = selection.selected
-  const currentShell = selection.current().shell ?? 'bash'
-  // The shipped tool keeps its official name; say which shell actually runs so
-  // the model does not write the wrong syntax.
-  const guidance = selection.live
-    ? `The one-shot shell tool keeps the official name bash but runs ${currentShell} at runtime; changing the current shell in Settings takes effect for the next one-shot command and new terminals. Write ${currentShell} syntax inside command. Existing persistent terminals keep the shell they started with.`
-    : id === 'wsl'
-    ? 'The one-shot tool runs Bash inside the selected WSL distribution. Write Bash commands and Linux paths inside command. The workdir parameter must use a Windows host path; it is converted inside the distribution.'
-    : `The model-facing shell tool keeps the official name bash but runs ${selection.selected.label ?? id} (${dialect} syntax). Write ${selection.selected.shell ?? dialect} syntax inside command.`
-  ctx.effect(() => ctx.systemPrompt.section({
-    name: 'shell:selected-runtime',
-    order: 90,
-    text: `${guidance} The minimal preset also provides a persistent shell tool whose state survives calls; the one-shot tool starts a fresh shell for each call.`,
-  }))
+  ctx.effect(() => {
+    const register = () => ctx.systemPrompt.section({
+      name: 'shell:selected-runtime',
+      order: 90,
+      interpolate: false,
+      text: buildSystemPromptText(selection),
+    })
+    let dispose = register()
+    const unlisten = selection.onChange(() => {
+      if (typeof dispose === 'function') dispose()
+      dispose = register()
+    })
+    return () => {
+      unlisten()
+      if (typeof dispose === 'function') dispose()
+    }
+  })
 }

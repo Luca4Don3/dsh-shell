@@ -11,7 +11,7 @@ English | [中文](README.zh-CN.md)
 >
 > Not published to npm; install with `dsh plugin --profile web add github:Luca4Don3/dsh-shell`.
 
-Selects the shell for DSH agent commands and the `minimal` persistent terminal. v0.6.21 supports DSH `0.2.2-rc.1` through `0.2.2-rc.5`, `0.2.3-alpha.2` through `0.2.3-alpha.4`, `0.3.0-alpha.1` through `0.3.0-rc.5`, and `0.4.0-alpha.1` through `0.4.0-rc.1`. The installer checks the exact versions listed in `engines.dsh`.
+Selects the shell for DSH agent commands and the `minimal` persistent terminal. v0.6.22 supports DSH `0.2.2-rc.1` through `0.2.2-rc.5`, `0.2.3-alpha.2` through `0.2.3-alpha.4`, `0.3.0-alpha.1` through `0.3.0-rc.5`, and `0.4.0-alpha.1` through `0.4.0-rc.1`. The installer checks the exact versions listed in `engines.dsh`.
 
 ## Modes
 
@@ -145,6 +145,7 @@ Use a complete DSH directory containing its complete `node_modules`, including t
 
 ## Release notes
 
+- `v0.6.22` — updates the `shell:selected-runtime` system prompt section dynamically whenever Auto mode switches or resets the live POSIX shell (`setLive()` / `clearLive()`), and sets `interpolate: false` explicitly so model guidance always matches the active runtime shell.
 - `v0.6.21` — adds DSH `0.4.0-alpha.3` (npm `alpha`) and `0.4.0-rc.1` (npm `next`), and extends the Cordis, Loader and Schemastery peer ranges to their stable `~4.3.0`, `~1.3.0` and `~3.21.0` lines. alpha.3 only moves the LLM `MessageSourceMap` declarations to `@deepseek-ai/dsh-llm/types` (its single upgrade-guide item) and re-stamps the bundle packages; rc.1 moves those dependencies to the stable Cordis 4.3.0 / Loader 1.3.0 / Schemastery 3.21.0 releases, whose code is identical to the `4.2.2-alpha.4` / `1.2.2-alpha.4` / `3.20.2-alpha.4` prereleases apart from `package.json`. No executor, terminal, persistent terminal, preset or client adapter change was needed. Verified on isolated pinned trees: host 44/45 on both (the only skip is the pinned v0.2 legacy blob) and differential 6/6 on rc.1.
 - `v0.6.20` — adds DSH `0.4.0-alpha.2` (npm `alpha`) and extends the Cordis, Loader and Schemastery peer ranges to its `~4.2.2-alpha.4`, `~1.2.2-alpha.4` and `~3.20.2-alpha.4` lines. The bundle imports no package that alpha.2 adds (`dsh-client-commands`, `dsh-client-input-trigger`, `dsh-session-search`, `dsh-session-search-sqlite`, `dsh-util-text-detection`); the changed files in the imported packages are declaration formatting, minified client bundles and subprocess type surfaces, so the executor, terminal, persistent terminal and preset adapters need no runtime change. Verified on an isolated pinned tree: host 44/45 (the only skip is the pinned v0.2 legacy blob). Note that DSH `0.4.0-alpha.2` itself declares Node `^24.22.3 || >=26.13.1`.
 - `v0.6.19` — Both READMEs now carry the DSH Plugin market listing statement and the `github:` install entry; `repository` points at the canonical `dsh-shell` repo.

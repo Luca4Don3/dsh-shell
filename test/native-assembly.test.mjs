@@ -549,6 +549,32 @@ if (official.skip) {
     assert.equal(harness.registered.size, 5)
   })
 
+  if (!windows) {
+    test('live shell switching updates the registered system prompt section', async (t) => {
+      const harness = await presetFixture('auto')
+      t.after(() => harness.dispose())
+      const selection = harness.ctx.get('shellSelection')
+      const alternate = selection.liveChoices().find(item => item.shell !== (selection.current().shell ?? 'bash'))
+      if (!alternate) {
+        t.skip('host has only one live-compatible POSIX shell')
+        return
+      }
+      assert.equal(harness.sections.length, 1)
+      assert.equal(harness.sections[0].name, 'shell:selected-runtime')
+      assert.equal(harness.sections[0].interpolate, false)
+      assert.match(harness.sections[0].text, /runs bash at runtime/)
+
+      selection.setLive(alternate.id)
+      assert.equal(harness.sections.length, 1)
+      assert.match(harness.sections[0].text, new RegExp(`runs ${alternate.shell} at runtime`))
+      assert.match(harness.sections[0].text, new RegExp(`Write ${alternate.shell} syntax inside command`))
+
+      selection.clearLive()
+      assert.equal(harness.sections.length, 1)
+      assert.match(harness.sections[0].text, /runs bash at runtime/)
+    })
+  }
+
   if (!simulatedPlatform && process.platform !== 'win32') {
     test('the same real-core suite passes with the Windows platform selector', () => {
       const result = spawnSync(process.execPath, ['--test', fileURLToPath(import.meta.url)], {
