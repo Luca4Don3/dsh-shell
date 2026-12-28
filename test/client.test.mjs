@@ -679,3 +679,62 @@ test('legacy shell: "live" stays hidden normally but renders as a legacy Auto op
   assert.equal(liveOpts.find(o => o.value === 'live').text, 'live · legacySelected')
   assert.equal(findAll(liveTree, n => n.type === 'select').length, 2, 'live shell picker should render for legacy shell: live')
 })
+
+test('live shell picker hides when host reports no live-switchable shells (e.g. Windows)', async () => {
+  const schema = { uid: 1, refs: {
+    1: { type: 'object', dict: { shell: 2 } },
+    2: { type: 'union', list: [3, 4] },
+    3: { type: 'const', value: 'auto' },
+    4: { type: 'const', value: 'pwsh', meta: { description: 'PowerShell 7' } },
+  } }
+  const slots = []
+  let cursor = 0
+  let effects = []
+  const React = {
+    createElement: (type, props, ...children) => ({ type, props, children }),
+    useSyncExternalStore: (_subscribe, read) => read(),
+    useState(initial) {
+      const index = cursor++
+      if (!(index in slots)) slots[index] = initial
+      return [slots[index], value => { slots[index] = typeof value === 'function' ? value(slots[index]) : value }]
+    },
+    useEffect: callback => { effects.push(callback) },
+  }
+  let fetched = false
+  let isolatedBundle
+  runInNewContext(readFileSync(new URL('../client.js', import.meta.url), 'utf8'), {
+    window: { __ModuleLoader__: { load(value) { isolatedBundle = value } } },
+    fetch: async () => {
+      fetched = true
+      return { ok: true, json: async () => ({ ok: true, current: { id: 'auto', shell: 'pwsh' }, shells: [] }) }
+    },
+  })
+  const module = isolatedBundle.factory((name) => (name === 'react' ? React : { Button: 'button' }))
+  const state = { status: 'ready', writable: true, revision: 1, value: { shell: 'auto' } }
+  let component
+  module.apply({
+    locale: { bind: () => (key) => key, register() {} },
+    configForms: {
+      get: () => ({ subscribe() {}, getSnapshot: () => state }),
+      describe: () => ({ subscribe() {}, getSnapshot: () => ({ view: { namespaces: [{ ns: 'dsh-shell', schema }] } }) }),
+      whileServed: (_entries, register) => register(),
+    },
+    slots: { inject: (_slot, register) => register(), register: (options, value) => { if (options.name === 'plugins.bundle.config') component = value } },
+    effect: (register) => register(),
+  })
+  const findAll = (node, pred, out = []) => {
+    if (!node || typeof node !== 'object') return out
+    if (pred(node)) out.push(node)
+    for (const child of node.children?.flat(Infinity) ?? []) findAll(child, pred, out)
+    return out
+  }
+  const render = () => { cursor = 0; effects = []; return component() }
+  render()
+  for (const run of effects) run()
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  assert.equal(fetched, true)
+  const tree = render()
+  assert.equal(findAll(tree, n => n.type === 'select').length, 1, 'empty live shell picker must be hidden')
+  const footnote = findAll(tree, n => n.type === 'p' && n.props?.className === 'ts-footnote')[0]
+  assert.equal(footnote.children.flat().join(''), 'restart')
+})
