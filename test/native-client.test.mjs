@@ -109,4 +109,16 @@ if (official.skip) {
       { spec: 'github:Luca4Don3/dsh-shell#0123456789abcdef0123456789abcdef01234567' },
     ]])
   })
+
+  test('active Cordis fiber state matches permission-guard FIBER_ACTIVE', async (t) => {
+    const guardSource = readFileSync(new URL('../permission-guard.mjs', import.meta.url), 'utf8')
+    const match = guardSource.match(/const FIBER_ACTIVE = (\d+)/)
+    assert.ok(match, 'permission-guard.mjs must define FIBER_ACTIVE')
+    const expectedActive = Number(match[1])
+    const ctx = new Context()
+    t.after(() => ctx.fiber.dispose())
+    const fiber = await ctx.plugin(() => {})
+    await fiber.await()
+    assert.equal(fiber.state, expectedActive, `Cordis ${cordisVersion} active fiber.state drifted from FIBER_ACTIVE`)
+  })
 }
