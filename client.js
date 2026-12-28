@@ -982,6 +982,7 @@ window.__ModuleLoader__.load({
           && (current.shell !== 'wsl' || distributions.includes(current.wslDistribution))
 
         const mode = isAutoMode(current.shell) ? 'modeAuto' : current.shell === 'default' ? 'modeDefault' : 'modeManual'
+        const showLivePicker = isAutoMode(savedShell) && !(live.status === 'ready' && (live.shells ?? []).length === 0)
 
         const save = async () => {
           if (!canSave) return
@@ -1065,7 +1066,7 @@ window.__ModuleLoader__.load({
                 },
               }, distributionItems.map(({ value, label }) => h('option', { key: value, value }, label))),
               h('p', { className: 'ts-hint', id: 'dsh-shell-wsl-hint' }, t('distributionHint'))) : null),
-            isAutoMode(savedShell) ? h('div', { className: 'ts-field' },
+            showLivePicker ? h('div', { className: 'ts-field' },
               h('div', { className: 'ts-head' },
                 h('span', { className: 'ts-label' }, t('liveShell')),
                 h('span', { className: 'ts-value' }, live.status === 'ready'
@@ -1093,7 +1094,7 @@ window.__ModuleLoader__.load({
               'data-tone': message.tone,
               role: message.tone === 'error' ? 'alert' : 'status',
             }, message.text)),
-          h('p', { className: 'ts-footnote' }, t(isAutoMode(savedShell) ? 'liveHint' : 'restart')))
+          h('p', { className: 'ts-footnote' }, t(showLivePicker ? 'liveHint' : 'restart')))
       }
 
       ctx.effect(() => ctx.configForms.whileServed([entryId], () =>
