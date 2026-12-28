@@ -593,6 +593,106 @@ test('the GitHub update section shows server error details and restart-required 
   assert.match(textOf(warnOutcome), /updateRestart/)
 })
 
+test('an unpinned Git install replaces the raw refusal with a reinstall hint', async () => {
+  let localBundle
+  runInNewContext(readFileSync(new URL('../client.js', import.meta.url), 'utf8'), {
+    window: { __ModuleLoader__: { load(value) { localBundle = value } } },
+    setTimeout,
+    clearTimeout,
+    console,
+    fetch: async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        repository: 'Luca4Don3/dsh-shell',
+        version: '0.7.0',
+        installed: '0.6.12',
+        commit: 'd'.repeat(40),
+        spec: `github:Luca4Don3/dsh-shell#${'d'.repeat(40)}`,
+        checkedAt: '2026-12-22T07:00:00Z',
+      }),
+    }),
+  })
+  const slots = []
+  let cursor = 0
+  let effects = []
+  const React = {
+    createElement: (type, props, ...children) => ({ type, props, children }),
+    useSyncExternalStore: (_subscribe, read) => read(),
+    useState(initial) {
+      const index = cursor++
+      if (!(index in slots)) slots[index] = initial
+      const set = (next) => { slots[index] = typeof next === 'function' ? next(slots[index]) : next }
+      return [slots[index], set]
+    },
+    useCallback: (fn) => fn,
+    useEffect: (callback) => { effects.push(callback) },
+  }
+  const module = localBundle.factory((name) => (name === 'react' ? React : { Button: 'button' }))
+  let detailComponent
+  let injectedProps
+  let updateResult
+  module.apply({
+    locale: { bind: () => (key) => key, register() {} },
+    configForms: {
+      get: () => ({ subscribe() {}, getSnapshot() {} }),
+      describe: () => ({ subscribe() {}, getSnapshot() {} }),
+      whileServed: (_entries, register) => register(),
+    },
+    remote: { pluginManager: { updateBundle: async () => updateResult } },
+    slots: {
+      inject: (_slot, register) => register(),
+      register: (options, value) => {
+        if (options.name === 'plugins.detail.actions') { detailComponent = value; injectedProps = options.inject() }
+        return () => {}
+      },
+    },
+    effect: (register) => register(),
+  })
+  const findAll = (node, pred, out = []) => {
+    if (!node || typeof node !== 'object') return out
+    if (pred(node)) out.push(node)
+    for (const child of node.children?.flat(Infinity) ?? []) findAll(child, pred, out)
+    return out
+  }
+  const textOf = (node) => (typeof node === 'string' || typeof node === 'number' ? String(node)
+    : !node || typeof node !== 'object' ? '' : (node.children?.flat(Infinity) ?? []).map(textOf).join(''))
+  const t = (key) => (key === 'updateSourcePinnedHint' ? 'reinstall {spec}' : key)
+  const render = () => {
+    cursor = 0
+    effects = []
+    return detailComponent({ t, subject: { kind: 'bundle', pkg: { name: 'dsh-shell' } }, ...injectedProps })
+  }
+
+  // DSH refuses to plan an update from an unpinned Git install; the dialog must
+  // explain it and hand over the pinned spec instead of echoing the raw refusal.
+  updateResult = {
+    ok: true,
+    value: {
+      result: {
+        application: 'failed',
+        error: { code: 'invalid-spec', diagnostic: 'dsh-shell is installed neither from a registry under its own name nor from a Git commit' },
+      },
+    },
+  }
+  render()
+  for (const fn of effects) fn()
+  await new Promise((r) => setTimeout(r, 0))
+  findAll(render(), (n) => n.type === 'button' && textOf(n) === 'updateNow')[0].props.onClick()
+  findAll(render(), (n) => n.type === 'button' && textOf(n) === 'updateConfirm')[0].props.onClick()
+  await new Promise((r) => setTimeout(r, 0))
+  const outcome = findAll(render(), (n) => n.props?.className === 'ts-ghu-outcome')[0]
+  assert.equal(outcome.props['data-tone'], 'warn')
+  const text = textOf(outcome)
+  assert.match(text, /updateSourcePinnedTitle/)
+  assert.match(text, /github:/)
+  assert.match(text, /d{40}/)
+  assert.doesNotMatch(text, /neither from a registry/i)
+  // A refusal is not retryable: the dialog offers only the finish action.
+  assert.equal(findAll(render(), (n) => n.type === 'button' && textOf(n) === 'updateRetry').length, 0)
+  assert.equal(findAll(render(), (n) => n.type === 'button' && textOf(n) === 'updateFinish').length, 1)
+})
+
 test('client top-level inject does not require remote.pluginManager and adapts colon vs dot associate keys', () => {
   assert.deepEqual(Array.from(client.inject), ['slots', 'configForms', 'locale'])
   assert.equal(client.pluginManagerServiceKey({ reflect: { props: { 'remote:settings': { type: 'service' } } } }), 'remote:pluginManager')

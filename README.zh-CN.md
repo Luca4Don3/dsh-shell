@@ -7,9 +7,9 @@
 
 > 本项目授权 [DSH Plugin](https://dsh-plugin.org/) 收录本仓库，并在该站展示插件信息。
 >
-> 未发布 npm 包；安装请用 `dsh plugin --profile web add github:Luca4Don3/dsh-shell`。
+> 未发布 npm 包；安装请用 `dsh plugin --profile web add github:Luca4Don3/dsh-shell#<完整 40 位提交>`（必须 pin 提交）。
 
-在 DSH 界面选择模型命令与 `minimal` 持久终端使用的 Shell。v0.6.23 支持 DSH `0.2.2-rc.1` 至 `0.2.2-rc.5`、`0.2.3-alpha.2` 至 `0.2.3-alpha.4`、`0.3.0-alpha.1` 至 `0.3.0-rc.5`，以及 `0.4.0-alpha.1` 至 `0.4.0-rc.1`。安装器按顶层 `engines.dsh` 中列出的精确版本校验。
+在 DSH 界面选择模型命令与 `minimal` 持久终端使用的 Shell。v0.6.24 支持 DSH `0.2.2-rc.1` 至 `0.2.2-rc.5`、`0.2.3-alpha.2` 至 `0.2.3-alpha.4`、`0.3.0-alpha.1` 至 `0.3.0-rc.5`，以及 `0.4.0-alpha.1` 至 `0.4.0-rc.1`。安装器按顶层 `engines.dsh` 中列出的精确版本校验。
 
 ## 模式
 
@@ -54,19 +54,19 @@ Default 保留官方平台工具名称。Auto/Manual 的一次性工具也保持
 **桌面端** —— 侧栏打开「插件」页面，点「添加插件」，粘贴下面任一 spec，再点「立即启用」并重启 DSH：
 
 ```
-github:Luca4Don3/dsh-shell
+github:Luca4Don3/dsh-shell#<完整 40 位提交>
 /absolute/path/to/dsh-shell
 ```
 
 **CLI 管理的 Web profile** —— `add` 会同时安装并选中该组合包，重启 DSH 后生效：
 
 ```bash
-dsh plugin --profile web add github:Luca4Don3/dsh-shell
+dsh plugin --profile web add github:Luca4Don3/dsh-shell#<完整 40 位提交>
 # 或从本地 checkout 安装
 dsh plugin --profile web add /absolute/path/to/dsh-shell
 ```
 
-`github:` spec 通过 HTTPS 从 codeload.github.com 拉取，npm 镜像不代理它，因此需要宿主机能访问 GitHub。
+安装 `github:` spec 时必须 pin 完整 40 位提交：DSH 只从「pin 到完整提交」的安装 spec 规划应用内更新，用未 pin 的 `github:owner/repo` 装出来的 profile 无法在插件页更新（现在对话框会明确说明，并给出可重装的 pin 地址）。`github:` spec 通过 HTTPS 从 codeload.github.com 拉取，npm 镜像不代理它，因此需要宿主机能访问 GitHub。
 
 ## 限制
 
@@ -141,6 +141,7 @@ DSH_OFFICIAL_ROOT=/absolute/path/to/isolated/dsh npm run test:native
 
 ## 发布说明
 
+- `v0.6.24` — 把 DSH 原本的「installed neither from a registry under its own name nor from a Git commit」拒绝改成可照做的提示：用未 pin 的 `github:owner/repo` 安装时，插件详情页会说明 DSH 无法在没有提交 pin 的情况下规划更新，并给出可直接重装的 pin 地址（指向最新版本提交）。两版 README 的安装说明同步要求 pin 完整提交——这是 DSH 规划应用内 Git 更新的前提。
 - `v0.6.23` — 当宿主未返回可热切换的 POSIX Shell（例如 Windows 上的 Auto 模式）时，设置页隐藏空的「当前 Shell」下拉选择器，并将页脚提示恢复为重启生效说明。
 - `v0.6.22` — Auto 模式下运行时切换或重置 POSIX Shell（`setLive()` / `clearLive()`）时同步更新 `shell:selected-runtime` 系统提示词段，并显式声明 `interpolate: false`，确保模型收到的语法提示与当前实际执行的 Shell 保持一致。
 - `v0.6.21` — 新增 DSH `0.4.0-alpha.3`（npm `alpha`）与 `0.4.0-rc.1`（npm `next`），并把 Cordis、Loader、Schemastery 的 peer 范围扩展到稳定版 `~4.3.0`、`~1.3.0`、`~3.21.0`。alpha.3 唯一升级项是把 LLM `MessageSourceMap` 声明迁到 `@deepseek-ai/dsh-llm/types`，其余为整包版本重打；rc.1 把依赖升级到稳定版 Cordis 4.3.0 / Loader 1.3.0 / Schemastery 3.21.0，其代码与 `4.2.2-alpha.4` / `1.2.2-alpha.4` / `3.20.2-alpha.4` 预发布版除 `package.json` 外完全一致。执行器、终端、持久终端、预设与客户端适配均无需改动。已在隔离固定树验收：两版 host 均为 44/45（唯一跳过为固定 v0.2 legacy blob），rc.1 差分 6/6。

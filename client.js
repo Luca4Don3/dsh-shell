@@ -80,6 +80,8 @@ window.__ModuleLoader__.load({
       updateFailed: 'Update failed.',
       updateUnknown: 'Unknown',
       updateUnavailable: 'Cannot reach the host to check GitHub.',
+      updateSourcePinnedTitle: 'Cannot update this install',
+      updateSourcePinnedHint: 'This install is not pinned to a Git commit, so DSH cannot plan the update. Remove the plugin, then install the pinned spec {spec} again.',
       updateCheckedAt: 'Checked {time}',
       updateJustNow: 'Just now',
       updateMinsAgo: '{n}m ago',
@@ -152,6 +154,8 @@ window.__ModuleLoader__.load({
       updateFailed: '更新失败。',
       updateUnknown: '未知',
       updateUnavailable: '无法连接宿主检查更新。',
+      updateSourcePinnedTitle: '无法更新当前安装',
+      updateSourcePinnedHint: '当前安装没有 pin 到 Git 提交，DSH 无法规划本次更新。请先移除本插件，再用 {spec} 重新安装。',
       updateCheckedAt: '上次检查于 {time}',
       updateJustNow: '刚刚',
       updateMinsAgo: '{n} 分钟前',
@@ -591,6 +595,15 @@ window.__ModuleLoader__.load({
         && compareVersions(state.latest.version, state.installed) > 0
     }
 
+    // DSH 的更新规划只接受「同名 npm 包」或「pin 到完整提交的 Git 规格」；用
+    // `github:owner/repo` 这类未 pin 的规格安装时，管理器会以这段英文诊断拒绝。
+    // 识别它并换成可照做的重装提示，而不是把内部诊断原样交给用户。
+    const UNPINNED_SOURCE_REFUSAL = /installed neither from a registry/i
+
+    function isUnpinnedSourceRefusal(message) {
+      return UNPINNED_SOURCE_REFUSAL.test(message)
+    }
+
     /** 跨 plugins.detail.badge 与 plugins.detail.actions 共享的 GitHub 更新状态。 */
     function createGithubUpdateStore() {
       let state = {
@@ -754,12 +767,15 @@ window.__ModuleLoader__.load({
         } catch (error) {
           props.log?.('pluginManager.update failed', error)
           const detail = typeof error?.message === 'string' ? error.message.trim() : ''
+          const unpinnedSource = isUnpinnedSourceRefusal(detail)
           store.patch({
             phase: 'ready',
             dialog: 'done',
-            outcomeTone: 'error',
-            outcomeTitle: t('updateFailed'),
-            outcomeDetail: detail === '' ? t('updateFailed') : detail.slice(0, 300),
+            outcomeTone: unpinnedSource ? 'warn' : 'error',
+            outcomeTitle: unpinnedSource ? t('updateSourcePinnedTitle') : t('updateFailed'),
+            outcomeDetail: unpinnedSource
+              ? t('updateSourcePinnedHint').replace('{spec}', typeof latest?.spec === 'string' ? latest.spec : '')
+              : detail === '' ? t('updateFailed') : detail.slice(0, 300),
           })
         }
       }
