@@ -4,6 +4,7 @@
  * 完成，因此这里不执行 pnpm，也不写 profile 文件。
  */
 import { readFileSync } from 'node:fs'
+import { isTrustedRequest, sendJson } from './http-utils.mjs'
 
 export const GITHUB_REPOSITORY = 'Luca4Don3/dsh-shell'
 export const GITHUB_PACKAGE = 'dsh-shell'
@@ -56,16 +57,20 @@ export function createGithubUpdateChecker(options = {}) {
   const cacheTtlMs = options.cacheTtlMs ?? DEFAULT_CACHE_TTL_MS
   let cached
   let cachedAt = Number.NEGATIVE_INFINITY
+  let commitEtag
+  let inflight
 
-  async function requestJson(url) {
+  async function requestJson(url, extraHeaders = undefined, allowNotModified = false) {
     if (typeof fetchImpl !== 'function') throw new GithubUpdateError('当前宿主没有可用的 fetch', 'network')
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), timeoutMs)
     try {
-      const response = await fetchImpl(url, { headers: HEADERS, signal: controller.signal })
+      const headers = extraHeaders ? { ...HEADERS, ...extraHeaders } : HEADERS
+      const response = await fetchImpl(url, { headers, signal: controller.signal })
+      if (allowNotModified && response.status === 304) return { notModified: true, etag: response.headers?.get?.('etag') ?? undefined }
       if (response.status === 403 || response.status === 429) throw new GithubUpdateError('GitHub API 限流，请稍后再试', 'rate_limited')
       if (!response.ok) throw new GithubUpdateError(`GitHub 返回 HTTP ${response.status}`, 'network')
-      return await response.json()
+      return { notModified: false, etag: response.headers?.get?.('etag') ?? undefined, data: await response.json() }
     } catch (error) {
       if (error instanceof GithubUpdateError) throw error
       const message = error instanceof Error && error.name === 'AbortError' ? 'GitHub 检查超时' : '无法连接 GitHub'
@@ -76,10 +81,17 @@ export function createGithubUpdateChecker(options = {}) {
   }
 
   async function refresh() {
-    const commit = await requestJson(`${GITHUB_API}/${repository}/commits/main`)
+    const commitHeaders = commitEtag !== undefined && cached !== undefined ? { 'if-none-match': commitEtag } : undefined
+    const commitResult = await requestJson(`${GITHUB_API}/${repository}/commits/main`, commitHeaders, commitHeaders !== undefined)
+    if (commitResult.notModified && cached !== undefined) {
+      if (commitResult.etag !== undefined) commitEtag = commitResult.etag
+      return { ...cached, checkedAt: new Date(now()).toISOString() }
+    }
+    const commit = commitResult.data
     const sha = typeof commit?.sha === 'string' && COMMIT_RE.test(commit.sha) ? commit.sha.toLowerCase() : undefined
     if (sha === undefined) throw new GithubUpdateError('GitHub commit 响应格式无效', 'invalid_response')
-    const contents = await requestJson(`${GITHUB_API}/${repository}/contents/package.json?ref=${encodeURIComponent(sha)}`)
+    const contentsResult = await requestJson(`${GITHUB_API}/${repository}/contents/package.json?ref=${encodeURIComponent(sha)}`)
+    const contents = contentsResult.data
     if (contents?.encoding !== 'base64' || typeof contents.content !== 'string') {
       throw new GithubUpdateError('GitHub package.json 响应格式无效', 'invalid_response')
     }
@@ -96,6 +108,7 @@ export function createGithubUpdateChecker(options = {}) {
     const commitUrl = typeof commit.html_url === 'string' ? commit.html_url : `https://github.com/${repository}/commit/${sha}`
     const publishedAt = typeof commit.commit?.committer?.date === 'string' ? commit.commit.committer.date : undefined
     const commitMessage = commitSummary(commit.commit?.message)
+    if (commitResult.etag !== undefined) commitEtag = commitResult.etag
     return {
       repository,
       packageName,
@@ -112,36 +125,20 @@ export function createGithubUpdateChecker(options = {}) {
   return {
     async check(request = {}) {
       if (request.force !== true && cached !== undefined && cacheTtlMs > 0 && now() - cachedAt < cacheTtlMs) return cached
-      const info = await refresh()
-      cached = info
-      cachedAt = now()
-      return info
+      if (inflight !== undefined) return inflight
+      inflight = (async () => {
+        const info = await refresh()
+        cached = info
+        cachedAt = now()
+        return info
+      })()
+      try {
+        return await inflight
+      } finally {
+        inflight = undefined
+      }
     },
   }
-}
-
-function json(res, status, value) {
-  const body = JSON.stringify(value)
-  res.writeHead(status, {
-    'content-type': 'application/json; charset=utf-8',
-    'cache-control': 'no-store',
-    'content-length': Buffer.byteLength(body),
-  })
-  res.end(body)
-}
-
-function trusted(req) {
-  const origin = req.headers.origin
-  if (origin !== undefined) {
-    try {
-      if (new URL(origin).host !== req.headers.host) return false
-    } catch {
-      return false
-    }
-  }
-  const site = req.headers['sec-fetch-site']
-  if (site !== undefined && !['same-origin', 'none'].includes(site)) return false
-  return true
 }
 
 function forceRequested(req) {
@@ -161,15 +158,15 @@ export function registerGithubUpdateRoute(ctx, checker = createGithubUpdateCheck
     path: '/api/dsh-shell/github-update',
     handler: async (req, res) => {
       try {
-        if (req.method !== 'GET' && req.method !== 'HEAD') return json(res, 405, { ok: false, error: 'method not allowed' })
+        if (req.method !== 'GET' && req.method !== 'HEAD') return sendJson(res, 405, { ok: false, error: 'method not allowed' })
         const connection = ctx.get('connection')
         const rejection = connection?.requestRejection?.(req)
-        if (rejection !== undefined) return json(res, rejection, { ok: false, error: rejection === 401 ? 'unauthorized' : 'forbidden' })
-        if (!trusted(req)) return json(res, 403, { ok: false, error: 'forbidden' })
+        if (rejection !== undefined) return sendJson(res, rejection, { ok: false, error: rejection === 401 ? 'unauthorized' : 'forbidden' })
+        if (!isTrustedRequest(req)) return sendJson(res, 403, { ok: false, error: 'forbidden' })
         const info = await checker.check({ force: forceRequested(req) })
-        return json(res, 200, { ...info, installed })
+        return sendJson(res, 200, { ...info, installed })
       } catch (error) {
-        return json(res, 502, { error: String(error?.message ?? error) })
+        return sendJson(res, 502, { error: String(error?.message ?? error) })
       }
     },
   })

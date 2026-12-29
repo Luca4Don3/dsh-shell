@@ -11,7 +11,7 @@ English | [中文](README.zh-CN.md)
 >
 > Not published to npm; install from a pinned commit, `dsh plugin --profile web add github:Luca4Don3/dsh-shell#<full-40-char-commit>`.
 
-Selects the shell for DSH agent commands and the `minimal` persistent terminal. v0.6.24 supports DSH `0.2.2-rc.1` through `0.2.2-rc.5`, `0.2.3-alpha.2` through `0.2.3-alpha.4`, `0.3.0-alpha.1` through `0.3.0-rc.5`, and `0.4.0-alpha.1` through `0.4.0-rc.1`. The installer checks the exact versions listed in `engines.dsh`.
+Selects the shell for DSH agent commands and the `minimal` persistent terminal. v0.6.25 supports DSH `0.2.2-rc.1` through `0.2.2-rc.5`, `0.2.3-alpha.2` through `0.2.3-alpha.4`, `0.3.0-alpha.1` through `0.3.0-rc.5`, and `0.4.0-alpha.1` through `0.4.0-rc.1`. The installer checks the exact versions listed in `engines.dsh`.
 
 ## Modes
 
@@ -145,6 +145,7 @@ Use a complete DSH directory containing its complete `node_modules`, including t
 
 ## Release notes
 
+- `v0.6.25` — adds single-flight request deduplication and `If-None-Match` (`ETag` / `304 Not Modified`) caching to `github-update.mjs` to avoid redundant GitHub API calls and rate-limit usage, and extracts shared HTTP JSON / same-origin helpers into `http-utils.mjs`.
 - `v0.6.24` — turns DSH's raw `installed neither from a registry under its own name nor from a Git commit` refusal into an actionable hint: an installation made from an unpinned `github:owner/repo` spec now reports that DSH cannot plan the update without a commit pin, together with the pinned spec that installs the latest version. Both READMEs now document pinned installs, which DSH requires to plan in-app Git updates.
 - `v0.6.23` — hides the empty "Current shell" runtime picker in `client.js` (and restores the restart footnote) when the host reports no live-switchable POSIX shells (such as Auto mode on Windows).
 - `v0.6.22` — updates the `shell:selected-runtime` system prompt section dynamically whenever Auto mode switches or resets the live POSIX shell (`setLive()` / `clearLive()`), and sets `interpolate: false` explicitly so model guidance always matches the active runtime shell.
