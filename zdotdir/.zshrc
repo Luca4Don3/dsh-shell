@@ -1,12 +1,26 @@
 # dsh-shell：官方 terminal-bash 的提示符协议移植到 zsh。
 # DSH 以登录交互 Shell 启动终端；这里先执行用户自己的启动配置，再安装
 # OSC 133;D 完成标记与受控提示符，使 PTY 就绪检测走精确路径而不是静默兜底。
-if [[ -f $HOME/.zprofile ]]; then
-  source $HOME/.zprofile
+__dsh_startup_zdotdir=$DSH_SHELL_STARTUP_ZDOTDIR
+if [[ -n ${DSH_SHELL_HAS_ZDOTDIR-} ]]; then
+  ZDOTDIR=$DSH_SHELL_USER_ZDOTDIR
+  export ZDOTDIR
+else
+  unset ZDOTDIR
 fi
-if [[ -f $HOME/.zshrc ]]; then
-  source $HOME/.zshrc
+if [[ -f "${ZDOTDIR:-$HOME}/.zshrc" && "${ZDOTDIR:-$HOME}" != "$__dsh_startup_zdotdir" ]]; then
+  source "${ZDOTDIR:-$HOME}/.zshrc"
 fi
+if [[ ${+ZDOTDIR} -eq 1 && $ZDOTDIR != $__dsh_startup_zdotdir ]]; then
+  DSH_SHELL_USER_ZDOTDIR=$ZDOTDIR
+  DSH_SHELL_HAS_ZDOTDIR=1
+else
+  DSH_SHELL_USER_ZDOTDIR=""
+  DSH_SHELL_HAS_ZDOTDIR=""
+fi
+ZDOTDIR=$__dsh_startup_zdotdir
+export DSH_SHELL_USER_ZDOTDIR DSH_SHELL_HAS_ZDOTDIR ZDOTDIR
+unset __dsh_startup_zdotdir
 
 __dsh_pending_end=""
 if (( $+functions[precmd] )); then

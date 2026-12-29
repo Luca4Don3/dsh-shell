@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
-import { readFileSync, statSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import { adaptTerminalConfig, terminalLauncher, terminalShellPath, terminalStatePath, writeTerminalState } from '../posix-terminal.mjs'
 
@@ -40,10 +43,46 @@ test('the shipped launcher is an executable POSIX shell script', () => {
   if (process.platform !== 'win32') assert.ok(statSync(terminalLauncher).mode & 0o111)
 })
 
-test('the zsh startup file installs the official prompt completion protocol', () => {
+test('the zsh startup files install the official prompt completion protocol and honor user ZDOTDIR', () => {
   const source = readFileSync(new URL('../zdotdir/.zshrc', import.meta.url), 'utf8')
   // 官方 terminal-bash 等待 OSC 133;D 与受控提示符 'dsh> '。
   assert.match(source, /\\033\]133;D;%d\\007/)
   assert.match(source, /PS1="dsh> "/)
-  assert.match(source, /source \$HOME\/\.zshrc/)
+  assert.match(source, /source "\$\{ZDOTDIR:-\$HOME\}\/\.zshrc"/)
+  assert.match(readFileSync(new URL('../zdotdir/.zshenv', import.meta.url), 'utf8'), /source "\$\{ZDOTDIR:-\$HOME\}\/\.zshenv"/)
+  assert.match(readFileSync(new URL('../zdotdir/.zprofile', import.meta.url), 'utf8'), /source "\$\{ZDOTDIR:-\$HOME\}\/\.zprofile"/)
+  assert.match(readFileSync(new URL('../zdotdir/.zlogin', import.meta.url), 'utf8'), /source "\$\{ZDOTDIR:-\$HOME\}\/\.zlogin"/)
+})
+
+test('posix-terminal zsh startup loads .zshenv/.zprofile/.zshrc/.zlogin from user ZDOTDIR and restores ZDOTDIR', (t) => {
+  if (process.platform === 'win32') {
+    t.skip('needs a POSIX host')
+    return
+  }
+  const which = spawnSync('/bin/sh', ['-c', 'command -v zsh'], { encoding: 'utf8' })
+  const zshPath = which.status === 0 ? which.stdout.trim() : ''
+  if (!zshPath) {
+    t.skip('zsh is not installed on this host')
+    return
+  }
+  const dir = mkdtempSync(join(tmpdir(), 'dsh-shell-zdotdir-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const home = join(dir, 'home')
+  const customZdot = join(dir, 'zdot')
+  const stateFile = join(dir, 'terminal.state')
+  spawnSync('/bin/mkdir', ['-p', home, customZdot])
+  writeFileSync(join(customZdot, '.zshenv'), 'DSH_TEST_ORDER="${DSH_TEST_ORDER-}env:"\n')
+  writeFileSync(join(customZdot, '.zprofile'), 'DSH_TEST_ORDER="${DSH_TEST_ORDER-}profile:"\n')
+  writeFileSync(join(customZdot, '.zshrc'), 'DSH_TEST_ORDER="${DSH_TEST_ORDER-}rc:${ZDOTDIR}:"\n')
+  writeFileSync(join(customZdot, '.zlogin'), 'DSH_TEST_ORDER="${DSH_TEST_ORDER-}login"\n')
+  writeTerminalState(stateFile, { path: zshPath })
+
+  const run = spawnSync(terminalLauncher, [stateFile], {
+    input: 'printf "__RESULT__%s|%s|%s__\\n" "$DSH_TEST_ORDER" "${ZDOTDIR-unset}" "${DSH_SHELL_STARTUP_ZDOTDIR-clean}"\nexit\n',
+    encoding: 'utf8',
+    timeout: 5000,
+    env: { HOME: home, ZDOTDIR: customZdot, PATH: process.env.PATH ?? '/usr/bin:/bin', TERM: 'dumb' },
+  })
+  assert.equal(run.status, 0, run.stderr)
+  assert.match(run.stdout, new RegExp(`__RESULT__env:profile:rc:${customZdot.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}:login\\|${customZdot.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\|clean__`))
 })
