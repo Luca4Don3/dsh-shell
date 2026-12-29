@@ -60,29 +60,35 @@ export function createGithubUpdateChecker(options = {}) {
   let commitEtag
   let inflight
 
-  async function requestJson(url, extraHeaders = undefined, allowNotModified = false) {
+  async function requestJson(url, extraHeaders = undefined, allowNotModified = false, externalSignal = undefined) {
     if (typeof fetchImpl !== 'function') throw new GithubUpdateError('当前宿主没有可用的 fetch', 'network')
+    externalSignal?.throwIfAborted?.()
+    let timedOut = false
     const controller = new AbortController()
-    const timer = setTimeout(() => controller.abort(), timeoutMs)
+    const timer = setTimeout(() => { timedOut = true; controller.abort() }, timeoutMs)
+    const signal = externalSignal && typeof AbortSignal?.any === 'function'
+      ? AbortSignal.any([controller.signal, externalSignal])
+      : controller.signal
     try {
       const headers = extraHeaders ? { ...HEADERS, ...extraHeaders } : HEADERS
-      const response = await fetchImpl(url, { headers, signal: controller.signal })
+      const response = await fetchImpl(url, { headers, signal })
       if (allowNotModified && response.status === 304) return { notModified: true, etag: response.headers?.get?.('etag') ?? undefined }
       if (response.status === 403 || response.status === 429) throw new GithubUpdateError('GitHub API 限流，请稍后再试', 'rate_limited')
       if (!response.ok) throw new GithubUpdateError(`GitHub 返回 HTTP ${response.status}`, 'network')
       return { notModified: false, etag: response.headers?.get?.('etag') ?? undefined, data: await response.json() }
     } catch (error) {
       if (error instanceof GithubUpdateError) throw error
-      const message = error instanceof Error && error.name === 'AbortError' ? 'GitHub 检查超时' : '无法连接 GitHub'
+      if (externalSignal?.aborted && !timedOut) throw new GithubUpdateError('GitHub 检查已取消', 'aborted')
+      const message = timedOut || (error instanceof Error && error.name === 'AbortError') ? 'GitHub 检查超时' : '无法连接 GitHub'
       throw new GithubUpdateError(message, 'network')
     } finally {
       clearTimeout(timer)
     }
   }
 
-  async function refresh() {
+  async function refresh(externalSignal = undefined) {
     const commitHeaders = commitEtag !== undefined && cached !== undefined ? { 'if-none-match': commitEtag } : undefined
-    const commitResult = await requestJson(`${GITHUB_API}/${repository}/commits/main`, commitHeaders, commitHeaders !== undefined)
+    const commitResult = await requestJson(`${GITHUB_API}/${repository}/commits/main`, commitHeaders, commitHeaders !== undefined, externalSignal)
     if (commitResult.notModified && cached !== undefined) {
       if (commitResult.etag !== undefined) commitEtag = commitResult.etag
       return { ...cached, checkedAt: new Date(now()).toISOString() }
@@ -90,7 +96,7 @@ export function createGithubUpdateChecker(options = {}) {
     const commit = commitResult.data
     const sha = typeof commit?.sha === 'string' && COMMIT_RE.test(commit.sha) ? commit.sha.toLowerCase() : undefined
     if (sha === undefined) throw new GithubUpdateError('GitHub commit 响应格式无效', 'invalid_response')
-    const contentsResult = await requestJson(`${GITHUB_API}/${repository}/contents/package.json?ref=${encodeURIComponent(sha)}`)
+    const contentsResult = await requestJson(`${GITHUB_API}/${repository}/contents/package.json?ref=${encodeURIComponent(sha)}`, undefined, false, externalSignal)
     const contents = contentsResult.data
     if (contents?.encoding !== 'base64' || typeof contents.content !== 'string') {
       throw new GithubUpdateError('GitHub package.json 响应格式无效', 'invalid_response')
@@ -127,7 +133,7 @@ export function createGithubUpdateChecker(options = {}) {
       if (request.force !== true && cached !== undefined && cacheTtlMs > 0 && now() - cachedAt < cacheTtlMs) return cached
       if (inflight !== undefined) return inflight
       inflight = (async () => {
-        const info = await refresh()
+        const info = await refresh(request.signal)
         cached = info
         cachedAt = now()
         return info
@@ -157,16 +163,20 @@ export function registerGithubUpdateRoute(ctx, checker = createGithubUpdateCheck
     kind: 'exact',
     path: '/api/dsh-shell/github-update',
     handler: async (req, res) => {
+      const head = req.method === 'HEAD'
       try {
-        if (req.method !== 'GET' && req.method !== 'HEAD') return sendJson(res, 405, { ok: false, error: 'method not allowed' })
+        if (req.method !== 'GET' && !head) return sendJson(res, 405, { ok: false, error: 'method not allowed' })
         const connection = ctx.get('connection')
         const rejection = connection?.requestRejection?.(req)
-        if (rejection !== undefined) return sendJson(res, rejection, { ok: false, error: rejection === 401 ? 'unauthorized' : 'forbidden' })
-        if (!isTrustedRequest(req)) return sendJson(res, 403, { ok: false, error: 'forbidden' })
-        const info = await checker.check({ force: forceRequested(req) })
-        return sendJson(res, 200, { ...info, installed })
+        if (rejection !== undefined) return sendJson(res, rejection, { ok: false, error: rejection === 401 ? 'unauthorized' : 'forbidden' }, head)
+        if (!isTrustedRequest(req)) return sendJson(res, 403, { ok: false, error: 'forbidden' }, head)
+        const fiberSignal = ctx.fiber?.signal
+        const info = await checker.check(fiberSignal === undefined
+          ? { force: forceRequested(req) }
+          : { force: forceRequested(req), signal: fiberSignal })
+        return sendJson(res, 200, { ...info, installed }, head)
       } catch (error) {
-        return sendJson(res, 502, { error: String(error?.message ?? error) })
+        return sendJson(res, 502, { error: String(error?.message ?? error) }, head)
       }
     },
   })

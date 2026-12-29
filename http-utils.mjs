@@ -1,13 +1,14 @@
 /** Shared HTTP response and same-origin guard helpers for dsh-shell web routes. */
 
-export function sendJson(res, status, value) {
+export function sendJson(res, status, value, headOnly = false) {
   const body = JSON.stringify(value)
   res.writeHead(status, {
     'content-type': 'application/json; charset=utf-8',
     'cache-control': 'no-store',
     'content-length': Buffer.byteLength(body),
   })
-  res.end(body)
+  if (headOnly) res.end()
+  else res.end(body)
 }
 
 export function isTrustedRequest(req) {
