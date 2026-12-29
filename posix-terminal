@@ -24,6 +24,10 @@ case ${shell##*/} in
     export ZDOTDIR
     exec "$shell" -l -i
     ;;
+  csh|tcsh)
+    # csh/tcsh 拒绝将 -l 与其他参数组合（-l must be the only flag）。
+    exec "$shell" -i
+    ;;
   *)
     # POSIX 兼容 Shell 的 PS1 支持因实现而异；就绪由 DSH 的静默兜底判定。
     exec "$shell" -l -i

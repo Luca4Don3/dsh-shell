@@ -35,6 +35,7 @@ test('the shipped launcher is an executable POSIX shell script', () => {
   assert.match(source, /^#!\/bin\/sh\n/)
   assert.match(source, /exec "\$shell" --noprofile --rcfile "\$startup\/bashrc" -i/)
   assert.match(source, /ZDOTDIR=\$startup/)
+  assert.match(source, /csh\|tcsh\)/)
   // Windows 不保留 POSIX 执行位，也不使用该引导脚本。
   if (process.platform !== 'win32') assert.ok(statSync(terminalLauncher).mode & 0o111)
 })

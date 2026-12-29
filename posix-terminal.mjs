@@ -1,5 +1,5 @@
-import { createHash } from 'node:crypto'
-import { renameSync, writeFileSync } from 'node:fs'
+import { createHash, randomUUID } from 'node:crypto'
+import { renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -24,9 +24,14 @@ export function terminalShellPath(selection) {
 }
 
 export function writeTerminalState(path, selection) {
-  const temporary = `${path}.${process.pid}.tmp`
-  writeFileSync(temporary, `${terminalShellPath(selection)}\n`)
-  renameSync(temporary, path)
+  const temporary = `${path}.${process.pid}.${randomUUID()}.tmp`
+  try {
+    writeFileSync(temporary, `${terminalShellPath(selection)}\n`, { mode: 0o600 })
+    renameSync(temporary, path)
+  } catch (error) {
+    try { unlinkSync(temporary) } catch {}
+    throw error
+  }
 }
 
 // 接管官方 terminal-bash 的启动命令，同时保留其余设置（尺寸、超时、backend）。
