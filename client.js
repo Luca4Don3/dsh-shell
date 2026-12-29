@@ -501,6 +501,18 @@ window.__ModuleLoader__.load({
       return 'remote.pluginManager'
     }
 
+    function resolvePluginManager(targetCtx) {
+      if (!targetCtx) return undefined
+      if (targetCtx.remote?.pluginManager !== undefined) return targetCtx.remote.pluginManager
+      if (typeof targetCtx.get === 'function') {
+        const colon = targetCtx.get('remote:pluginManager')
+        if (colon !== undefined) return colon
+        const dot = targetCtx.get('remote.pluginManager')
+        if (dot !== undefined) return dot
+      }
+      return targetCtx['remote:pluginManager'] ?? targetCtx['remote.pluginManager']
+    }
+
     /** 版本号比较：核心数字段优先，稳定版高于同号预发布版。 */
     function compareVersions(a, b) {
       const parse = (value) => {
@@ -1309,7 +1321,7 @@ window.__ModuleLoader__.load({
             overlay,
             reopenDetail,
             applyUpdate: async (version, spec) => {
-              const manager = targetCtx.remote?.pluginManager
+              const manager = resolvePluginManager(targetCtx)
               if (manager === undefined || typeof manager.updateBundle !== 'function') throw new Error('pluginManager unavailable')
               return await manager.updateBundle('dsh-shell', version, { spec })
             },
@@ -1321,11 +1333,11 @@ window.__ModuleLoader__.load({
         ctx.inject(['remote', pluginManagerServiceKey(ctx)], (pmCtx) => {
           registerGithubUpdate(pmCtx)
         })
-      } else if (ctx.remote?.pluginManager !== undefined) {
+      } else if (resolvePluginManager(ctx) !== undefined) {
         registerGithubUpdate(ctx)
       }
     }
 
-    return { apply, inject, choices, options, operations, pluginManagerServiceKey }
+    return { apply, inject, choices, options, operations, pluginManagerServiceKey, resolvePluginManager }
   },
 })

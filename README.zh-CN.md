@@ -9,7 +9,7 @@
 >
 > 未发布 npm 包；安装请用 `dsh plugin --profile web add github:Luca4Don3/dsh-shell#<完整 40 位提交>`（必须 pin 提交）。
 
-在 DSH 界面选择模型命令与 `minimal` 持久终端使用的 Shell。v0.6.29 支持 DSH `0.2.2-rc.1` 至 `0.2.2-rc.5`、`0.2.3-alpha.2` 至 `0.2.3-alpha.4`、`0.3.0-alpha.1` 至 `0.3.0-rc.5`，以及 `0.4.0-alpha.1` 至 `0.4.0-rc.1`。安装器按顶层 `engines.dsh` 中列出的精确版本校验。
+在 DSH 界面选择模型命令与 `minimal` 持久终端使用的 Shell。v0.6.30 支持 DSH `0.2.2-rc.1` 至 `0.2.2-rc.5`、`0.2.3-alpha.2` 至 `0.2.3-alpha.4`、`0.3.0-alpha.1` 至 `0.3.0-rc.5`，以及 `0.4.0-alpha.1` 至 `0.4.0-rc.1`。安装器按顶层 `engines.dsh` 中列出的精确版本校验。
 
 ## 模式
 
@@ -141,6 +141,7 @@ DSH_OFFICIAL_ROOT=/absolute/path/to/isolated/dsh npm run test:native
 
 ## 发布说明
 
+- `v0.6.30` — 补齐 `client.js` 对 `remote:pluginManager` 服务的读取回退（`ctx.get('remote:pluginManager')` / `ctx['remote:pluginManager']`），使插件在未来移除 Cordis P19 `.` → `:` 兼容层的宿主上仍能正常调用 `updateBundle`。
 - `v0.6.29` — 修复 `job-kinds.mjs` 在重叠挂载时锁定首个 `shell` 闭包的问题：改为按每次挂载记录有序 `shell` 令牌，使预设/插件重叠重载期间始终以最新生效的 Shell 标记后台任务 `kind`。
 - `v0.6.28` — 修复 POSIX 终端引导下 Zsh 丢失用户 `ZDOTDIR` 与 `.zshenv` / `.zlogin` 的问题：`zdotdir/` 补齐 `.zshenv`、`.zprofile`、`.zshrc`、`.zlogin` 完整链路，按原生顺序加载 `${ZDOTDIR:-$HOME}` 下的配置（同时支持用户在 `.zshenv` 等脚本内动态修改 `ZDOTDIR`），并在启动完成后恢复原始 `ZDOTDIR`、清理临时环境变量，避免子进程继承 `dsh-shell/zdotdir`。
 - `v0.6.27` — 加固 GitHub HMR 两阶段更新体验：针对 DSH `removeBundle` 阶段清空详情页与卸载弹窗的问题，新增独立于 React 生命周期的悬浮更新状态条（明确提示勿关闭/重启 DSH），在更新成功或自动回滚后通过 `pluginNavigation.openBundle('dsh-shell')` 自动恢复详情页；若安装与回滚同时失败，持久保留报错详情与 `github:Luca4Don3/dsh-shell` 重装指引；保留 `v0.6.24` 的未 pin 源警告（不追加回滚文案）；并在宿主未来向 `plugins.detail.actions` 透传官方 `openGitUpdate` 时自动优先委托。
