@@ -20,8 +20,11 @@ case ${shell##*/} in
     exec "$shell" --noprofile --rcfile "$startup/bashrc" -i
     ;;
   zsh)
+    DSH_SHELL_STARTUP_ZDOTDIR=$startup
+    DSH_SHELL_USER_ZDOTDIR=${ZDOTDIR-}
+    DSH_SHELL_HAS_ZDOTDIR=${ZDOTDIR+1}
     ZDOTDIR=$startup
-    export ZDOTDIR
+    export DSH_SHELL_STARTUP_ZDOTDIR DSH_SHELL_USER_ZDOTDIR DSH_SHELL_HAS_ZDOTDIR ZDOTDIR
     exec "$shell" -l -i
     ;;
   csh|tcsh)
