@@ -202,3 +202,35 @@ test('the checker sends If-None-Match and reuses cached manifest on 304 Not Modi
   assert.equal(second.commit, first.commit)
   assert.notEqual(second.checkedAt, first.checkedAt)
 })
+
+test('HEAD /api/dsh-shell/github-update sends headers and content-length without a response body, and fiber.signal aborts in-flight checks', async () => {
+  const registered = []
+  const abortController = new AbortController()
+  const ctx = {
+    fiber: { signal: abortController.signal },
+    webServer: { register(route) { registered.push(route); return () => {} } },
+    get() { return undefined },
+  }
+  const checker = createGithubUpdateChecker({
+    fetch: stubFetch([
+      ['/commits/main', () => response({ sha: SHA })],
+      ['/contents/package.json', () => response({ encoding: 'base64', content: manifest })],
+    ]),
+  })
+  registerGithubUpdateRoute(ctx, checker)
+  const head = stubResponse()
+  head.answer.body = undefined
+  await registered[0].handler({ method: 'HEAD', headers: {} }, head.res)
+  assert.equal(head.answer.statusCode, 200)
+  assert.ok(Number(head.answer.headers['content-length']) > 0)
+  assert.equal(head.answer.body, undefined, 'HEAD response must not write body bytes')
+
+  const slowChecker = createGithubUpdateChecker({
+    fetch: (_url, init) => new Promise((_resolve, reject) => {
+      init.signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })))
+    }),
+  })
+  const pending = slowChecker.check({ signal: abortController.signal })
+  abortController.abort()
+  await assert.rejects(pending, (err) => err instanceof GithubUpdateError && err.code === 'aborted')
+})
