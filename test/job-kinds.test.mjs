@@ -63,3 +63,22 @@ test('repeated release calls are idempotent and do not drop sibling adopters', (
   releaseSecond()
   assert.equal(jobs.start, before)
 })
+
+test('overlapping adoptions with different shells follow the latest active adopter', () => {
+  const jobs = mockJobs()
+  const before = jobs.start
+  const releaseZsh = adoptJobKinds(jobs, 'zsh')
+  jobs.start({ kind: 'bash' })
+  assert.equal(jobs.started.at(-1).kind, 'zsh')
+
+  const releaseFish = adoptJobKinds(jobs, 'fish')
+  jobs.start({ kind: 'bash' })
+  assert.equal(jobs.started.at(-1).kind, 'fish', 'newer overlapping adoption takes effect immediately')
+
+  releaseZsh()
+  jobs.start({ kind: 'bash' })
+  assert.equal(jobs.started.at(-1).kind, 'fish', 'releasing older adopter keeps newer shell active')
+
+  releaseFish()
+  assert.equal(jobs.start, before)
+})

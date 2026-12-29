@@ -20,24 +20,30 @@ const adoptedJobKinds = Symbol('dsh-shell.adoptedJobKinds')
  * counted and the original method returns once the last adopter releases it.
  */
 export function adoptJobKinds(jobs, shell) {
-  const adopted = jobs[adoptedJobKinds]
+  let adopted = jobs[adoptedJobKinds]
+  const token = { shell }
   let released = false
   const release = () => {
     if (released) return
     released = true
     const current = jobs[adoptedJobKinds]
-    if (current && --current.refs === 0) restoreJobKinds(jobs)
+    if (!current) return
+    const index = current.tokens.indexOf(token)
+    if (index >= 0) current.tokens.splice(index, 1)
+    if (current.tokens.length === 0) restoreJobKinds(jobs)
   }
   if (adopted) {
-    adopted.refs += 1
+    adopted.tokens.push(token)
     return release
   }
   const original = jobs.start
   if (typeof original !== 'function') return () => {}
+  adopted = { tokens: [token], original }
   jobs.start = function start(spec) {
-    return original.call(this, spec?.kind === BASH_JOB_KIND ? { ...spec, kind: shell } : spec)
+    const active = jobs[adoptedJobKinds]?.tokens.at(-1)?.shell ?? shell
+    return original.call(this, spec?.kind === BASH_JOB_KIND ? { ...spec, kind: active } : spec)
   }
-  jobs[adoptedJobKinds] = { refs: 1, original }
+  jobs[adoptedJobKinds] = adopted
   return release
 }
 
