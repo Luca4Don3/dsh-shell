@@ -146,3 +146,59 @@ test('the route forwards force=1 to bypass the cache', async () => {
   await registered[0].handler({ method: 'GET', url: '/api/dsh-shell/github-update?force=1', headers: {} }, stubResponse().res)
   assert.deepEqual(seen, [{ force: false }, { force: true }])
 })
+
+test('the checker deduplicates concurrent refreshes (single-flight)', async () => {
+  let commits = 0
+  let release
+  const gate = new Promise((resolve) => { release = resolve })
+  const checker = createGithubUpdateChecker({
+    fetch: async (url) => {
+      if (String(url).includes('/commits/main')) {
+        commits += 1
+        await gate
+        return response({ sha: SHA })
+      }
+      if (String(url).includes('/contents/package.json')) return response({ encoding: 'base64', content: manifest })
+      throw new Error(`unexpected URL ${url}`)
+    },
+  })
+  const first = checker.check()
+  const second = checker.check()
+  release()
+  const [a, b] = await Promise.all([first, second])
+  assert.equal(commits, 1)
+  assert.deepEqual(a, b)
+})
+
+test('the checker sends If-None-Match and reuses cached manifest on 304 Not Modified', async () => {
+  const calls = []
+  let now = 1_000_000
+  let contentsCalls = 0
+  const checker = createGithubUpdateChecker({
+    fetch: async (url, init) => {
+      calls.push({ url, init })
+      if (String(url).includes('/commits/main')) {
+        if (init.headers['if-none-match'] === 'W/"etag-1"') {
+          return { ok: false, status: 304, headers: new Headers({ etag: 'W/"etag-1"' }), json: async () => { throw new Error('304 has no body') } }
+        }
+        return { ok: true, status: 200, headers: new Headers({ etag: 'W/"etag-1"' }), json: async () => ({ sha: SHA }) }
+      }
+      if (String(url).includes('/contents/package.json')) {
+        contentsCalls += 1
+        return response({ encoding: 'base64', content: manifest })
+      }
+      throw new Error(`unexpected URL ${url}`)
+    },
+    now: () => now,
+    cacheTtlMs: 60_000,
+  })
+  const first = await checker.check()
+  assert.equal(contentsCalls, 1)
+  now += 120_000
+  const second = await checker.check({ force: true })
+  assert.equal(contentsCalls, 1, '304 Not Modified must skip fetching package.json')
+  assert.equal(calls[2].init.headers['if-none-match'], 'W/"etag-1"')
+  assert.equal(second.version, first.version)
+  assert.equal(second.commit, first.commit)
+  assert.notEqual(second.checkedAt, first.checkedAt)
+})

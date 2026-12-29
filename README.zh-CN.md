@@ -9,7 +9,7 @@
 >
 > 未发布 npm 包；安装请用 `dsh plugin --profile web add github:Luca4Don3/dsh-shell#<完整 40 位提交>`（必须 pin 提交）。
 
-在 DSH 界面选择模型命令与 `minimal` 持久终端使用的 Shell。v0.6.24 支持 DSH `0.2.2-rc.1` 至 `0.2.2-rc.5`、`0.2.3-alpha.2` 至 `0.2.3-alpha.4`、`0.3.0-alpha.1` 至 `0.3.0-rc.5`，以及 `0.4.0-alpha.1` 至 `0.4.0-rc.1`。安装器按顶层 `engines.dsh` 中列出的精确版本校验。
+在 DSH 界面选择模型命令与 `minimal` 持久终端使用的 Shell。v0.6.25 支持 DSH `0.2.2-rc.1` 至 `0.2.2-rc.5`、`0.2.3-alpha.2` 至 `0.2.3-alpha.4`、`0.3.0-alpha.1` 至 `0.3.0-rc.5`，以及 `0.4.0-alpha.1` 至 `0.4.0-rc.1`。安装器按顶层 `engines.dsh` 中列出的精确版本校验。
 
 ## 模式
 
@@ -141,6 +141,7 @@ DSH_OFFICIAL_ROOT=/absolute/path/to/isolated/dsh npm run test:native
 
 ## 发布说明
 
+- `v0.6.25` — 为 `github-update.mjs` 新增并发请求去重（single-flight）与 `If-None-Match`（`ETag` / `304 Not Modified`）缓存复用，减少未认证 GitHub API 限流消耗；同时将 `github-update.mjs` 与 `live.mjs` 重复的 HTTP JSON 响应与同源校验抽离至 `http-utils.mjs`。
 - `v0.6.24` — 把 DSH 原本的「installed neither from a registry under its own name nor from a Git commit」拒绝改成可照做的提示：用未 pin 的 `github:owner/repo` 安装时，插件详情页会说明 DSH 无法在没有提交 pin 的情况下规划更新，并给出可直接重装的 pin 地址（指向最新版本提交）。两版 README 的安装说明同步要求 pin 完整提交——这是 DSH 规划应用内 Git 更新的前提。
 - `v0.6.23` — 当宿主未返回可热切换的 POSIX Shell（例如 Windows 上的 Auto 模式）时，设置页隐藏空的「当前 Shell」下拉选择器，并将页脚提示恢复为重启生效说明。
 - `v0.6.22` — Auto 模式下运行时切换或重置 POSIX Shell（`setLive()` / `clearLive()`）时同步更新 `shell:selected-runtime` 系统提示词段，并显式声明 `interpolate: false`，确保模型收到的语法提示与当前实际执行的 Shell 保持一致。
