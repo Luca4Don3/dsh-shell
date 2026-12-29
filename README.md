@@ -11,7 +11,7 @@ English | [中文](README.zh-CN.md)
 >
 > Not published to npm; install from a pinned commit, `dsh plugin --profile web add github:Luca4Don3/dsh-shell#<full-40-char-commit>`.
 
-Selects the shell for DSH agent commands and the `minimal` persistent terminal. v0.6.29 supports DSH `0.2.2-rc.1` through `0.2.2-rc.5`, `0.2.3-alpha.2` through `0.2.3-alpha.4`, `0.3.0-alpha.1` through `0.3.0-rc.5`, and `0.4.0-alpha.1` through `0.4.0-rc.1`. The installer checks the exact versions listed in `engines.dsh`.
+Selects the shell for DSH agent commands and the `minimal` persistent terminal. v0.6.30 supports DSH `0.2.2-rc.1` through `0.2.2-rc.5`, `0.2.3-alpha.2` through `0.2.3-alpha.4`, `0.3.0-alpha.1` through `0.3.0-rc.5`, and `0.4.0-alpha.1` through `0.4.0-rc.1`. The installer checks the exact versions listed in `engines.dsh`.
 
 ## Modes
 
@@ -145,6 +145,7 @@ Use a complete DSH directory containing its complete `node_modules`, including t
 
 ## Release notes
 
+- `v0.6.30` — resolves `remote:pluginManager` via `ctx.get('remote:pluginManager')` / `ctx['remote:pluginManager']` as well as `ctx.remote?.pluginManager` in `client.js`, completing forward compatibility for future Cordis hosts without the P19 `.` → `:` compatibility shim.
 - `v0.6.29` — tracks per-adopter shell tokens in `adoptJobKinds()` (`job-kinds.mjs`) instead of closing over only the first caller's `shell`, so overlapping preset/plugin reloads always stamp background jobs with the latest active shell.
 - `v0.6.28` — preserves the user's `ZDOTDIR` across the POSIX zsh terminal launcher (`posix-terminal` and `zdotdir/.zshenv`, `.zprofile`, `.zshrc`, `.zlogin`): runs all four zsh startup files in native order from `${ZDOTDIR:-$HOME}`, honors `ZDOTDIR` changes made inside user startup scripts, and restores `ZDOTDIR` (cleaning up temporary `DSH_SHELL_*` variables) so child zsh processes never inherit `dsh-shell/zdotdir`.
 - `v0.6.27` — hardens GitHub HMR updates against DSH's two-phase remove-then-install detail-page clearing: shows a persistent DOM progress/outcome banner that survives React unmount during `removeBundle`, automatically reopens the `dsh-shell` detail page via `pluginNavigation.openBundle('dsh-shell')` after install or rollback, displays explicit recovery guidance (`github:Luca4Don3/dsh-shell`) if both install and rollback fail, preserves `v0.6.24`'s unpinned-source warning without appending rollback copy, and delegates to DSH's native `openGitUpdate` if exposed on `plugins.detail.actions`.

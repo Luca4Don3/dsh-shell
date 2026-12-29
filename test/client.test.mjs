@@ -955,3 +955,43 @@ test('GitHub HMR update shows persistent overlay, reopens detail on apply/rollba
     spec: `github:Luca4Don3/dsh-shell#${sha}`,
   }])
 })
+
+test('resolvePluginManager and applyUpdate fall back to remote:pluginManager when P19 remote.pluginManager accessor is absent', async () => {
+  const calls = []
+  const manager = {
+    updateBundle: async (name, version, opts) => {
+      calls.push([name, version, opts])
+      return { ok: true, value: { step: 'install', result: { application: 'applied' } } }
+    },
+  }
+  assert.equal(client.resolvePluginManager({ get: (k) => (k === 'remote:pluginManager' ? manager : undefined) }), manager)
+  assert.equal(client.resolvePluginManager({ 'remote:pluginManager': manager }), manager)
+
+  let injectedProps
+  client.apply({
+    locale: { bind: () => (k) => k, register() {} },
+    configForms: {
+      get: () => ({ subscribe() {}, getSnapshot() {} }),
+      describe: () => ({ subscribe() {}, getSnapshot() {} }),
+      whileServed: (_entries, register) => register(),
+    },
+    reflect: { props: { 'remote:pluginManager': {} } },
+    inject: (_deps, cb) => cb({
+      get: (k) => (k === 'remote:pluginManager' ? manager : undefined),
+      slots: {
+        inject: (_slot, register) => register(),
+        register: (options) => {
+          if (options.name === 'plugins.detail.actions') injectedProps = options.inject()
+          return () => {}
+        },
+      },
+      effect: (register) => register(),
+    }),
+    slots: { inject: (_slot, register) => register(), register: () => () => {} },
+    effect: (register) => register(),
+  })
+  const sha = 'd'.repeat(40)
+  const answer = await injectedProps.applyUpdate('0.6.30', `github:Luca4Don3/dsh-shell#${sha}`)
+  assert.equal(answer.ok, true)
+  assert.deepEqual(JSON.parse(JSON.stringify(calls)), [['dsh-shell', '0.6.30', { spec: `github:Luca4Don3/dsh-shell#${sha}` }]])
+})
