@@ -838,3 +838,120 @@ test('live shell picker hides when host reports no live-switchable shells (e.g. 
   const footnote = findAll(tree, n => n.type === 'p' && n.props?.className === 'ts-footnote')[0]
   assert.equal(footnote.children.flat().join(''), 'restart')
 })
+
+test('GitHub HMR update shows persistent overlay, reopens detail on apply/rollback, and delegates to openGitUpdate when present', async () => {
+  const slots = []
+  let cursor = 0
+  let effects = []
+  const React = {
+    createElement: (type, props, ...children) => ({ type, props, children }),
+    useSyncExternalStore: (_subscribe, read) => read(),
+    useState(initial) {
+      const index = cursor++
+      if (!(index in slots)) slots[index] = initial
+      return [slots[index], value => { slots[index] = typeof value === 'function' ? value(slots[index]) : value }]
+    },
+    useCallback: (fn) => fn,
+    useEffect: (fn) => { effects.push(fn) },
+  }
+  const sha = 'b'.repeat(40)
+  let isolatedBundle
+  runInNewContext(readFileSync(new URL('../client.js', import.meta.url), 'utf8'), {
+    window: { __ModuleLoader__: { load(value) { isolatedBundle = value } } },
+    setTimeout,
+    clearTimeout,
+    console,
+    fetch: async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        repository: 'Luca4Don3/dsh-shell',
+        packageName: 'dsh-shell',
+        installed: '0.6.26',
+        version: '0.6.27',
+        commit: sha,
+        spec: `github:Luca4Don3/dsh-shell#${sha}`,
+        commitUrl: `https://github.com/Luca4Don3/dsh-shell/commit/${sha}`,
+        checkedAt: '2026-12-28T00:00:00Z',
+      }),
+    }),
+  })
+  const module = isolatedBundle.factory((name) => (name === 'react' ? React : { Button: 'button' }))
+  const openedBundles = []
+  let updateResult = {
+    ok: true,
+    value: {
+      step: 'install',
+      result: { application: 'failed', error: { diagnostic: 'network timeout' } },
+      restore: { application: 'failed', error: { diagnostic: 'still offline' } },
+    },
+  }
+  let detailComponent
+  let injectedProps
+  module.apply({
+    locale: { bind: () => (k) => k, register() {} },
+    configForms: {
+      get: () => ({ subscribe() {}, getSnapshot() {} }),
+      describe: () => ({ subscribe() {}, getSnapshot() {} }),
+      whileServed: (_entries, register) => register(),
+    },
+    get: (key) => (key === 'pluginNavigation' ? { openBundle: (name) => openedBundles.push(name) } : undefined),
+    remote: { pluginManager: { updateBundle: async () => updateResult } },
+    slots: {
+      inject: (_slot, register) => register(),
+      register: (options, value) => {
+        if (options.name === 'plugins.detail.actions') { detailComponent = value; injectedProps = options.inject() }
+        return () => {}
+      },
+    },
+    effect: (register) => register(),
+  })
+  const overlayEvents = []
+  const overlay = { show: (event) => overlayEvents.push(event), hide: () => {} }
+  const findAll = (node, pred, out = []) => {
+    if (!node || typeof node !== 'object') return out
+    if (pred(node)) out.push(node)
+    for (const child of node.children?.flat(Infinity) ?? []) findAll(child, pred, out)
+    return out
+  }
+  const textOf = (node) => (typeof node === 'string' || typeof node === 'number' ? String(node)
+    : !node || typeof node !== 'object' ? '' : (node.children?.flat(Infinity) ?? []).map(textOf).join(''))
+  const render = (extra = {}) => {
+    cursor = 0
+    effects = []
+    return detailComponent({ t: (k) => k, subject: { kind: 'bundle', pkg: { name: 'dsh-shell' } }, ...injectedProps, overlay, ...extra })
+  }
+
+  render()
+  for (const fn of effects) fn()
+  await new Promise((r) => setTimeout(r, 0))
+
+  // Case 1: both install and restore fail -> persistent error overlay with restore-failed guidance, no reopen.
+  findAll(render(), (n) => n.type === 'button' && textOf(n) === 'updateNow')[0].props.onClick()
+  findAll(render(), (n) => n.type === 'button' && textOf(n) === 'updateConfirm')[0].props.onClick()
+  await new Promise((r) => setTimeout(r, 0))
+  assert.equal(overlayEvents[0].tone, 'info')
+  assert.equal(overlayEvents[0].dismissible, false)
+  assert.equal(overlayEvents[1].tone, 'error')
+  assert.match(overlayEvents[1].detail, /network timeout/)
+  assert.match(overlayEvents[1].detail, /updateRestoreFailedHint/)
+  assert.equal(openedBundles.length, 0)
+
+  // Case 2: retry succeeds -> ok overlay + pluginNavigation.openBundle('dsh-shell') reopens detail page.
+  updateResult = { ok: true, value: { step: 'install', result: { application: 'applied' } } }
+  findAll(render(), (n) => n.type === 'button' && textOf(n) === 'updateRetry')[0].props.onClick()
+  await new Promise((r) => setTimeout(r, 0))
+  assert.equal(overlayEvents[overlayEvents.length - 1].tone, 'ok')
+  assert.deepEqual(openedBundles, ['dsh-shell'])
+
+  // Case 3: native openGitUpdate provided on slot props -> delegates directly without calling applyUpdate.
+  const nativeCalls = []
+  injectedProps.store.patch({ installed: '0.6.26', dialog: 'confirm' })
+  findAll(render({ openGitUpdate: (payload) => nativeCalls.push(payload) }),
+    (n) => n.type === 'button' && textOf(n) === 'updateConfirm')[0].props.onClick()
+  assert.deepEqual(JSON.parse(JSON.stringify(nativeCalls)), [{
+    packageName: 'dsh-shell',
+    version: '0.6.27',
+    spec: `github:Luca4Don3/dsh-shell#${sha}`,
+  }])
+})

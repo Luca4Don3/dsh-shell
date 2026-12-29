@@ -15,6 +15,9 @@ window.__ModuleLoader__.load({
     const namespace = 'dsh-shell'
     const entryId = 'dsh-shell'
     const STYLE_ID = 'dsh-shell-shell-settings-style'
+    const OVERLAY_ID = 'dsh-shell-update-overlay'
+    const PENDING_UPDATE_KEY = Symbol.for('dsh-shell.pendingGithubUpdate')
+    const PENDING_UPDATE_TTL_MS = 3 * 60_000
 
     const en = {
       title: 'Shell environment',
@@ -68,10 +71,14 @@ window.__ModuleLoader__.load({
       updateFinish: 'Done',
       updateRetry: 'Retry',
       updateBusy: 'Updating…',
-      updateBusyHint: 'Installing {version} from GitHub main…',
+      updateBusyHint: 'Installing {version} from GitHub main… The plugin temporarily unloads during HMR; do not close or restart DSH.',
       updateUpToDate: 'Up to date',
       updateAvailable: 'A newer version is available on GitHub main.',
-      updateConfirmHint: 'Will update from {from} to {to} from GitHub main. The plugin may briefly reload; client UI changes may require a page refresh.',
+      updateConfirmHint: 'Will update from {from} to {to} from GitHub main. With HMR enabled, the plugin temporarily unloads and the detail page may briefly go blank while pnpm installs — do not close or restart DSH.',
+      updateOverlayRunningTitle: 'Updating dsh-shell ({from} → {to})…',
+      updateOverlayRunningHint: 'The plugin temporarily unloads during HMR. Do not close or restart DSH; this page will reopen once installation finishes.',
+      updateRestoredHint: 'The previous version was restored automatically.',
+      updateRestoreFailedHint: 'Automatic rollback also failed. Reinstall via Add plugin with github:Luca4Don3/dsh-shell.',
       updateAppliedTitle: 'Updated to {version}',
       updateApplied: 'The new version is now running.',
       updateRestartTitle: 'Updated to {version}',
@@ -142,10 +149,14 @@ window.__ModuleLoader__.load({
       updateFinish: '完成',
       updateRetry: '重试',
       updateBusy: '正在更新…',
-      updateBusyHint: '正在从 GitHub main 安装 {version}…',
+      updateBusyHint: '正在从 GitHub main 安装 {version}… HMR 更新期间插件会短暂卸载，请勿关闭或重启 DSH。',
       updateUpToDate: '已是最新版本',
       updateAvailable: 'GitHub main 有更新的版本。',
-      updateConfirmHint: '将从 {from} 更新到 {to}（来自 GitHub main），期间插件可能短暂重载；客户端界面变化可能需要刷新页面。',
+      updateConfirmHint: '将从 {from} 更新到 {to}（来自 GitHub main）。开启 HMR 时插件会先短暂卸载再重装，详情页可能短暂空白，请勿关闭或重启 DSH。',
+      updateOverlayRunningTitle: '正在更新 dsh-shell（{from} → {to}）…',
+      updateOverlayRunningHint: 'HMR 更新期间插件会短暂卸载并重装，请勿关闭或重启 DSH；完成后将自动恢复页面。',
+      updateRestoredHint: '已自动回滚到旧版本。',
+      updateRestoreFailedHint: '自动回滚也未成功，请在「添加插件」中重新安装 github:Luca4Don3/dsh-shell。',
       updateAppliedTitle: '已更新到 {version}',
       updateApplied: '新版本已经开始运行。',
       updateRestartTitle: '已更新到 {version}',
@@ -742,40 +753,123 @@ window.__ModuleLoader__.load({
       const busy = checking || updating
 
       const runUpdate = async () => {
-        if (!available || updating || typeof props.applyUpdate !== 'function') return
+        if (!available || updating) return
+        // 若未来 DSH 在 plugins.detail.actions 直接透传官方 openGitUpdate，优先走官方管理器流程。
+        const nativeOpen = typeof props.openGitUpdate === 'function'
+          ? props.openGitUpdate
+          : (typeof props.update === 'function' ? props.update : undefined)
+        if (nativeOpen !== undefined) {
+          store.patch({ dialog: null })
+          nativeOpen({ packageName: 'dsh-shell', version: latest.version, spec: latest.spec })
+          return
+        }
+        if (typeof props.applyUpdate !== 'function') return
+        const fromTag = formatVersion(installed) ?? installed
+        const toTag = formatVersion(latest.version) ?? latest.version
+        const overlay = props.overlay
+        globalThis[PENDING_UPDATE_KEY] = { from: installed, to: latest.version, startedAt: Date.now() }
+        overlay?.show?.({
+          tone: 'info',
+          title: t('updateOverlayRunningTitle').replace('{from}', fromTag).replace('{to}', toTag),
+          detail: t('updateOverlayRunningHint'),
+          dismissible: false,
+        })
         store.patch({ dialog: 'running', error: null, outcomeTitle: null, outcomeDetail: null })
         try {
           const answer = await props.applyUpdate(latest.version, latest.spec)
+          delete globalThis[PENDING_UPDATE_KEY]
           if (!answer || answer.ok !== true) throw new Error(answer?.error?.message ?? 'update failed')
-          // updateBundle 返回 { from, to, step, result }，application 在 result 里。
+          // updateBundle 返回 { from, to, step, result, restore? }，application 在 result 里。
           const value = answer.value
           const application = value?.result?.application ?? value?.application
           if (application === 'failed' || application === 'cancelled' || application === undefined) {
             const failure = value?.result?.error
-            throw new Error(failure?.diagnostic ?? failure?.code ?? 'update did not apply')
+            const baseDetail = (failure?.diagnostic ?? failure?.code ?? 'update did not apply').trim()
+            if (isUnpinnedSourceRefusal(baseDetail)) {
+              const pinnedHint = t('updateSourcePinnedHint').replace('{spec}', typeof latest?.spec === 'string' ? latest.spec : '')
+              overlay?.show?.({
+                tone: 'warn',
+                title: t('updateSourcePinnedTitle'),
+                detail: pinnedHint,
+                dismissible: true,
+                closeLabel: t('updateClose'),
+              })
+              store.patch({
+                phase: 'ready',
+                dialog: 'done',
+                outcomeTone: 'warn',
+                outcomeTitle: t('updateSourcePinnedTitle'),
+                outcomeDetail: pinnedHint,
+              })
+              return
+            }
+            const restoreApp = value?.restore?.application
+            const restoreOk = restoreApp === 'applied' || restoreApp === 'restart-required'
+            const restoreNote = value?.step === 'install'
+              ? (restoreOk ? t('updateRestoredHint') : t('updateRestoreFailedHint'))
+              : ''
+            const detail = restoreNote ? `${baseDetail} ${restoreNote}` : baseDetail
+            overlay?.show?.({
+              tone: 'error',
+              title: t('updateFailed'),
+              detail: detail.slice(0, 360),
+              dismissible: true,
+              closeLabel: t('updateClose'),
+            })
+            if (restoreOk) props.reopenDetail?.()
+            store.patch({
+              phase: 'ready',
+              dialog: 'done',
+              outcomeTone: 'error',
+              outcomeTitle: t('updateFailed'),
+              outcomeDetail: detail.slice(0, 300),
+            })
+            return
           }
           const verTag = formatVersion(latest.version) ?? latest.version
+          const outcomeTitle = (application === 'restart-required' ? t('updateRestartTitle') : t('updateAppliedTitle')).replace('{version}', verTag)
+          const outcomeDetail = application === 'applied' ? t('updateApplied')
+            : application === 'restart-required' ? t('updateRestart') : t('updateDone')
+          overlay?.show?.({
+            tone: application === 'restart-required' ? 'warn' : 'ok',
+            title: outcomeTitle,
+            detail: outcomeDetail,
+            dismissible: true,
+            closeLabel: t('updateClose'),
+            autoHideMs: 5000,
+          })
+          props.reopenDetail?.()
           store.patch({
             phase: 'ready',
             installed: latest.version,
             dialog: 'done',
             outcomeTone: application === 'restart-required' ? 'warn' : 'ok',
-            outcomeTitle: (application === 'restart-required' ? t('updateRestartTitle') : t('updateAppliedTitle')).replace('{version}', verTag),
-            outcomeDetail: application === 'applied' ? t('updateApplied')
-              : application === 'restart-required' ? t('updateRestart') : t('updateDone'),
+            outcomeTitle,
+            outcomeDetail,
           })
         } catch (error) {
+          delete globalThis[PENDING_UPDATE_KEY]
           props.log?.('pluginManager.update failed', error)
           const detail = typeof error?.message === 'string' ? error.message.trim() : ''
           const unpinnedSource = isUnpinnedSourceRefusal(detail)
+          const outcomeTone = unpinnedSource ? 'warn' : 'error'
+          const outcomeTitle = unpinnedSource ? t('updateSourcePinnedTitle') : t('updateFailed')
+          const outcomeDetail = unpinnedSource
+            ? t('updateSourcePinnedHint').replace('{spec}', typeof latest?.spec === 'string' ? latest.spec : '')
+            : detail === '' ? t('updateFailed') : detail.slice(0, 300)
+          overlay?.show?.({
+            tone: outcomeTone,
+            title: outcomeTitle,
+            detail: outcomeDetail,
+            dismissible: true,
+            closeLabel: t('updateClose'),
+          })
           store.patch({
             phase: 'ready',
             dialog: 'done',
-            outcomeTone: unpinnedSource ? 'warn' : 'error',
-            outcomeTitle: unpinnedSource ? t('updateSourcePinnedTitle') : t('updateFailed'),
-            outcomeDetail: unpinnedSource
-              ? t('updateSourcePinnedHint').replace('{spec}', typeof latest?.spec === 'string' ? latest.spec : '')
-              : detail === '' ? t('updateFailed') : detail.slice(0, 300),
+            outcomeTone,
+            outcomeTitle,
+            outcomeDetail,
           })
         }
       }
@@ -1120,10 +1214,83 @@ window.__ModuleLoader__.load({
           locale: namespace,
         }, ShellConfigPage))))
 
+      // 独立于 React 生命周期的悬浮更新状态条：HMR 第一阶段 removeBundle 会短暂卸载
+      // 本插件客户端并清空右侧详情页，该状态条在安装进行中持续提示用户勿关闭/重启 DSH，
+      // 并在失败且回滚也失败时保留错误信息与重装指引。
+      const createUpdateOverlay = () => {
+        let hideTimer = null
+        const hide = () => {
+          if (hideTimer !== null) { clearTimeout(hideTimer); hideTimer = null }
+          if (typeof document === 'undefined') return
+          const existing = document.getElementById(OVERLAY_ID)
+          if (existing) existing.remove()
+        }
+        const show = ({ tone = 'info', title, detail, dismissible = true, closeLabel = 'Close', autoHideMs = 0 }) => {
+          if (typeof document === 'undefined' || !document.body) return
+          hide()
+          const box = document.createElement('div')
+          box.id = OVERLAY_ID
+          box.setAttribute('role', tone === 'error' ? 'alert' : 'status')
+          const border = tone === 'error'
+            ? 'var(--dsw-alias-state-danger-primary, #e5484d)'
+            : tone === 'warn'
+              ? 'var(--dsw-alias-state-warning-primary, #e5a000)'
+              : tone === 'ok'
+                ? 'var(--dsw-alias-state-success-primary, #30a46c)'
+                : 'var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.35))'
+          box.style.cssText = [
+            'position:fixed', 'right:20px', 'bottom:20px', 'z-index:9999',
+            'max-width:380px', 'padding:12px 14px', 'border-radius:10px',
+            'background:var(--dsw-alias-bg-elevated, var(--dsw-alias-bg-base, #1f2329))',
+            `border:1px solid ${border}`,
+            'box-shadow:0 8px 24px rgba(0,0,0,0.22)',
+            'color:var(--dsw-alias-label-primary, #f5f5f5)',
+            'font-family:"PingFang SC","MiSans","Microsoft YaHei",system-ui,sans-serif',
+            'font-size:13px', 'line-height:1.5',
+          ].join(';')
+          const head = document.createElement('div')
+          head.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:500;'
+          const titleEl = document.createElement('span')
+          titleEl.textContent = title ?? ''
+          head.appendChild(titleEl)
+          if (dismissible) {
+            const btn = document.createElement('button')
+            btn.type = 'button'
+            btn.textContent = closeLabel
+            btn.style.cssText = 'border:0;background:transparent;color:var(--dsw-alias-label-secondary, #aaa);cursor:pointer;font:inherit;font-size:12px;padding:2px 4px;'
+            btn.addEventListener('click', hide)
+            head.appendChild(btn)
+          }
+          box.appendChild(head)
+          if (detail) {
+            const body = document.createElement('p')
+            body.textContent = detail
+            body.style.cssText = 'margin:6px 0 0;font-size:12px;color:var(--dsw-alias-label-secondary, #bbb);word-break:break-word;'
+            box.appendChild(body)
+          }
+          document.body.appendChild(box)
+          if (autoHideMs > 0) hideTimer = setTimeout(hide, autoHideMs)
+        }
+        return { show, hide }
+      }
+
       // 插件详情页顶部的 GitHub 更新按钮与标题徽标；参考 DSH 原生 npm 更新样式，
       // 通过可选注入按需挂载到 plugins.detail.actions / plugins.detail.badge。
       const registerGithubUpdate = (targetCtx) => {
         const updateStore = createGithubUpdateStore()
+        const overlay = createUpdateOverlay()
+        const reopenDetail = () => {
+          try {
+            const nav = typeof targetCtx.get === 'function' ? targetCtx.get('pluginNavigation') : targetCtx.pluginNavigation
+            nav?.openBundle?.('dsh-shell')
+          } catch {}
+        }
+        // HMR 重装完成挂载新版本时，若刚经历过本插件触发的 GitHub 更新，主动重新打开详情页。
+        const pending = globalThis[PENDING_UPDATE_KEY]
+        if (pending && Date.now() - pending.startedAt < PENDING_UPDATE_TTL_MS) {
+          delete globalThis[PENDING_UPDATE_KEY]
+          setTimeout(reopenDetail, 0)
+        }
         targetCtx.effect(() => () => updateStore.dispose())
         targetCtx.effect(() => targetCtx.slots.inject('plugins.detail.badge', () => targetCtx.slots.register({
           name: 'plugins.detail.badge',
@@ -1139,6 +1306,8 @@ window.__ModuleLoader__.load({
           locale: namespace,
           inject: () => ({
             store: updateStore,
+            overlay,
+            reopenDetail,
             applyUpdate: async (version, spec) => {
               const manager = targetCtx.remote?.pluginManager
               if (manager === undefined || typeof manager.updateBundle !== 'function') throw new Error('pluginManager unavailable')
