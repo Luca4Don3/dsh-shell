@@ -17,7 +17,9 @@
  */
 
 export const AUTO_PRESET = 'auto'
+export const WORKSPACE_WRITE_PRESET = 'workspace-write'
 export const FULL_ACCESS_PRESET = 'danger-full-access'
+const REVERTED_PRESETS = new Set([WORKSPACE_WRITE_PRESET, FULL_ACCESS_PRESET])
 export const SNAPSHOT_TTL_MS = 10 * 60_000
 
 const ROOTS_KEY = Symbol.for('dsh-shell.autoPermissionSnapshots')
@@ -126,8 +128,9 @@ function normalizeEntry(value) {
 }
 
 /**
- * Auto 重新可用后，把快照内被改写为 `danger-full-access` 的会话恢复为 Auto。
- * - 若权限服务已换新实例且会话仍是 Auto，直接清理快照，避免后续误覆盖用户手动切回完全权限。
+ * Auto 重新可用后，把快照内被改写为 `workspace-write`（DSH 0.4.1+ 默认）或
+ * `danger-full-access`（DSH 0.4.0 及以下，或存在持久终端无法收窄沙箱时的回退）的会话恢复为 Auto。
+ * - 若权限服务已换新实例且会话仍是 Auto，直接清理快照，避免后续误覆盖用户手动切换。
  * - 若仍是快照时的旧权限服务实例且会话还是 Auto，说明 auto-review 尚未完成卸载，继续等待。
  * - 子代理会话原本固定 `approval: 'never'`，恢复 Auto 后同步恢复该策略。
  * @returns 已恢复的会话 id。
@@ -155,7 +158,7 @@ export function restoreAutoSessions(presets, sessions, store, now, ttl = SNAPSHO
       if (entry.fromPresets !== presets) store.delete(id)
       continue
     }
-    if (current === FULL_ACCESS_PRESET) {
+    if (REVERTED_PRESETS.has(current)) {
       try {
         presets.set(session, AUTO_PRESET)
         // 委派子代理会话在 Auto 下固定 approval: 'never'（拒绝即终局，不弹窗问用户）；
