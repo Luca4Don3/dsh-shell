@@ -76,7 +76,7 @@ if (official.skip) {
     for (const version of supported) {
       assert.equal(evaluatePluginCompatibility(manifest, {}, version), undefined)
     }
-    const outOfRange = ['0.2.1-rc.3', '0.2.2-alpha.2', '0.2.2-rc.6', '0.2.2', '0.2.3-alpha.1', '0.3.0-rc.6', '0.3.0', '0.4.0-rc.2', '0.4.0']
+    const outOfRange = ['0.2.1-rc.3', '0.2.2-alpha.2', '0.2.2-rc.6', '0.2.2', '0.2.3-alpha.1', '0.3.0-rc.6', '0.3.0', '0.4.0-rc.3', '0.4.0', '0.4.1-alpha.2', '0.4.1']
     for (const version of outOfRange) {
       assert.ok(!supported.includes(version), version + ' must stay outside engines.dsh')
       assert.deepEqual(evaluatePluginCompatibility(manifest, {}, version)?.requirements, { 'engines.dsh': range })
@@ -100,8 +100,12 @@ if (official.skip) {
     assert.deepEqual(multiple.patch, ['./first.patch.yml', './second.patch.yml'])
     assert.throws(() => bundlePatchFiles({ patch: 123 }), /must be a file path/)
     assert.throws(() => bundlePatchPaths(repository, { patch: ['./valid.yml', null] }), /must be a file path/)
+    const hasCordisPreset = nativePresetPaths.some(filename => filename.endsWith('/cordis.patch.yml'))
     const sequential = pluginLayers.reduce((entries, patches) => composeEntries([[{ insert: entries }], patches],
-      () => assert.fail('a declared bundle patch should resolve its targets')), composeEntries(coreLayers))
+      message => {
+        if (!hasCordisPreset && /preset-cordis/.test(message)) return
+        assert.fail(`a declared bundle patch should resolve its targets: ${message}`)
+      }), composeEntries(coreLayers))
     assert.deepEqual(sequential, composeEntries([...coreLayers, ...pluginLayers]))
   })
 
@@ -126,7 +130,8 @@ if (official.skip) {
         for (const id of ['bash-sandbox', 'pwsh-sandbox', 'preset-standard', 'user-preset']) {
           assert.deepEqual(row(entries, id).config, row(baseline, id).config)
         }
-        for (const id of ['standard', 'ptc', 'minimal', 'cordis']) {
+        const hasCordisPreset = nativePresetPaths.some(filename => filename.endsWith('/cordis.patch.yml'))
+        for (const id of ['standard', 'ptc', 'minimal', ...(hasCordisPreset ? ['cordis'] : [])]) {
           assert.deepEqual(row(entries, `preset-${id}`).inject, ['shellSelection'])
           assert.deepEqual(row(entries, `preset-${id}`).config, row(baseline, `preset-${id}`).config)
         }

@@ -9,7 +9,7 @@
 >
 > 未发布 npm 包；安装请用 `dsh plugin --profile web add github:Luca4Don3/dsh-shell#<完整 40 位提交>`（必须 pin 提交）。
 
-在 DSH 界面选择模型命令与 `minimal` 持久终端使用的 Shell。v0.6.31 支持 DSH `0.2.2-rc.1` 至 `0.2.2-rc.5`、`0.2.3-alpha.2` 至 `0.2.3-alpha.4`、`0.3.0-alpha.1` 至 `0.3.0-rc.5`，以及 `0.4.0-alpha.1` 至 `0.4.0-rc.1`。安装器按顶层 `engines.dsh` 中列出的精确版本校验。
+在 DSH 界面选择模型命令与 `minimal` 持久终端使用的 Shell。v0.6.32 支持 DSH `0.2.2-rc.1` 至 `0.2.2-rc.5`、`0.2.3-alpha.2` 至 `0.2.3-alpha.4`、`0.3.0-alpha.1` 至 `0.3.0-rc.5`、`0.4.0-alpha.1` 至 `0.4.0-rc.2`，以及 `0.4.1-alpha.1`。安装器按顶层 `engines.dsh` 中列出的精确版本校验。
 
 ## 模式
 
@@ -129,7 +129,7 @@ dsh plugin --profile web add /absolute/path/to/dsh-shell
 
 ## 验证
 
-CI 在 macOS 和 Windows 运行 Shell 回归，并在 Linux 上用官方 `0.2.2-rc.5`、`0.2.3-alpha.2` 至 `0.2.3-alpha.4`、`0.3.0-alpha.1`、`0.3.0-rc.1` 至 `0.3.0-rc.5` 以及 `0.4.0-alpha.1` 至 `0.4.0-rc.1` 运行 `npm run test:host`，覆盖本地链接加载、审批名称和装配。完整套件还检查真实子进程、沙箱和 PTY，可用以下命令运行。
+CI 在 macOS 和 Windows 运行 Shell 回归，并在 Linux 上用官方 `0.2.2-rc.5`、`0.2.3-alpha.2` 至 `0.2.3-alpha.4`、`0.3.0-alpha.1`、`0.3.0-rc.1` 至 `0.3.0-rc.5`、`0.4.0-alpha.1` 至 `0.4.0-rc.2` 以及 `0.4.1-alpha.1` 运行 `npm run test:host`，覆盖本地链接加载、审批名称和装配。完整套件还检查真实子进程、沙箱和 PTY，可用以下命令运行。
 
 ```sh
 DSH_OFFICIAL_ROOT=/absolute/path/to/isolated/dsh npm run test:native
@@ -141,6 +141,7 @@ DSH_OFFICIAL_ROOT=/absolute/path/to/isolated/dsh npm run test:native
 
 ## 发布说明
 
+- `v0.6.32` — 新增 DSH `0.4.0-rc.2`（npm `latest`/`next`）与 `0.4.1-alpha.1`（npm `alpha`），并把 Cordis、Loader、Schemastery 的 peer 范围扩展至 `~4.3.1-alpha.1`、`~1.3.1-alpha.1`、`~3.21.1-alpha.1`。`0.4.0-rc.2` 与本插件相关的包代码相对 `0.4.0-rc.1` 完全一致；`0.4.1-alpha.1` 移除了 `dsh-web-app` 的 `presets/cordis.patch.yml`（`cordis.patch.yml` 保留旧宿主兼容，宿主测试按存在性动态校验），并将 `auto-review` 卸载时的回退预设改为 `workspace-write`（有打开持久终端无法收窄沙箱时回退 `danger-full-access`），`permission-guard.mjs` 同步支持在热更新后从 `workspace-write` 与 `danger-full-access` 恢复 Auto 会话。
 - `v0.6.31` — 修复 `HEAD /api/dsh-shell/github-update` 违规携带响应体的问题（保留 `content-length` 但不写出正文），并在宿主支持 Cordis 4.3.0+ `ctx.fiber.signal` 时自动联动中止卸载期间仍在进行的 GitHub 版本检查请求。
 - `v0.6.30` — 补齐 `client.js` 对 `remote:pluginManager` 服务的读取回退（`ctx.get('remote:pluginManager')` / `ctx['remote:pluginManager']`），使插件在未来移除 Cordis P19 `.` → `:` 兼容层的宿主上仍能正常调用 `updateBundle`。
 - `v0.6.29` — 修复 `job-kinds.mjs` 在重叠挂载时锁定首个 `shell` 闭包的问题：改为按每次挂载记录有序 `shell` 令牌，使预设/插件重叠重载期间始终以最新生效的 Shell 标记后台任务 `kind`。

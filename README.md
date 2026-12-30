@@ -11,7 +11,7 @@ English | [中文](README.zh-CN.md)
 >
 > Not published to npm; install from a pinned commit, `dsh plugin --profile web add github:Luca4Don3/dsh-shell#<full-40-char-commit>`.
 
-Selects the shell for DSH agent commands and the `minimal` persistent terminal. v0.6.31 supports DSH `0.2.2-rc.1` through `0.2.2-rc.5`, `0.2.3-alpha.2` through `0.2.3-alpha.4`, `0.3.0-alpha.1` through `0.3.0-rc.5`, and `0.4.0-alpha.1` through `0.4.0-rc.1`. The installer checks the exact versions listed in `engines.dsh`.
+Selects the shell for DSH agent commands and the `minimal` persistent terminal. v0.6.32 supports DSH `0.2.2-rc.1` through `0.2.2-rc.5`, `0.2.3-alpha.2` through `0.2.3-alpha.4`, `0.3.0-alpha.1` through `0.3.0-rc.5`, `0.4.0-alpha.1` through `0.4.0-rc.2`, and `0.4.1-alpha.1`. The installer checks the exact versions listed in `engines.dsh`.
 
 ## Modes
 
@@ -133,7 +133,7 @@ For rollback, first choose the previous Auto/manual selection, collect or cancel
 
 ## Verification
 
-CI runs the shell regression fixtures on macOS and Windows. The official-host matrix on Linux runs `npm run test:host` against DSH `0.2.2-rc.5`, `0.2.3-alpha.2` through `0.2.3-alpha.4`, `0.3.0-alpha.1`, `0.3.0-rc.1` through `0.3.0-rc.5`, and `0.4.0-alpha.1` through `0.4.0-rc.1` to verify linked installation, approval names, and assembly. To run the full suite with real process, sandbox and PTY checks, use:
+CI runs the shell regression fixtures on macOS and Windows. The official-host matrix on Linux runs `npm run test:host` against DSH `0.2.2-rc.5`, `0.2.3-alpha.2` through `0.2.3-alpha.4`, `0.3.0-alpha.1`, `0.3.0-rc.1` through `0.3.0-rc.5`, `0.4.0-alpha.1` through `0.4.0-rc.2`, and `0.4.1-alpha.1` to verify linked installation, approval names, and assembly. To run the full suite with real process, sandbox and PTY checks, use:
 
 ```sh
 DSH_OFFICIAL_ROOT=/absolute/path/to/isolated/dsh npm run test:native
@@ -145,6 +145,7 @@ Use a complete DSH directory containing its complete `node_modules`, including t
 
 ## Release notes
 
+- `v0.6.32` — adds DSH `0.4.0-rc.2` (npm `latest`/`next`) and `0.4.1-alpha.1` (npm `alpha`), and extends the Cordis, Loader and Schemastery peer ranges to `~4.3.1-alpha.1`, `~1.3.1-alpha.1` and `~3.21.1-alpha.1`. `0.4.0-rc.2` leaves every imported package byte-identical in code to `0.4.0-rc.1`; `0.4.1-alpha.1` removes `dsh-web-app`'s `presets/cordis.patch.yml` (kept in `cordis.patch.yml` for older hosts while host tests adapt dynamically) and changes `auto-review` teardown to move live Auto sessions to `workspace-write` (falling back to `danger-full-access` when persistent terminals are open), so `permission-guard.mjs` now restores Auto sessions from both `workspace-write` and `danger-full-access` after a hot reload.
 - `v0.6.31` — omits response body bytes on `HEAD /api/dsh-shell/github-update` while preserving `content-length` (`http-utils.mjs` / `github-update.mjs`), and links `ctx.fiber?.signal` (Cordis 4.3.0+) so in-flight GitHub update checks abort cleanly when the plugin unloads.
 - `v0.6.30` — resolves `remote:pluginManager` via `ctx.get('remote:pluginManager')` / `ctx['remote:pluginManager']` as well as `ctx.remote?.pluginManager` in `client.js`, completing forward compatibility for future Cordis hosts without the P19 `.` → `:` compatibility shim.
 - `v0.6.29` — tracks per-adopter shell tokens in `adoptJobKinds()` (`job-kinds.mjs`) instead of closing over only the first caller's `shell`, so overlapping preset/plugin reloads always stamp background jobs with the latest active shell.

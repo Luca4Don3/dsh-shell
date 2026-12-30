@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
@@ -287,9 +288,11 @@ if (official.skip) {
   const { composeEntries, loadOverlayPatches } = await import('@deepseek-ai/dsh-app-boot')
 
   function declaredPresetRows() {
-    return ['standard', 'ptc', 'cordis', 'minimal'].map(id => {
-      const filename = join(official.root, 'node_modules', '@deepseek-ai',
-        'dsh-web-app', 'presets', `${id}.patch.yml`)
+    const presetDir = join(official.root, 'node_modules', '@deepseek-ai', 'dsh-web-app', 'presets')
+    // DSH 0.4.1-alpha.1 removed presets/cordis.patch.yml; include it only when the host ships it.
+    const ids = ['standard', 'ptc', 'minimal', ...(existsSync(join(presetDir, 'cordis.patch.yml')) ? ['cordis'] : [])]
+    return ids.map(id => {
+      const filename = join(presetDir, `${id}.patch.yml`)
       const [patch] = loadOverlayPatches('dsh-shell test', filename)
       const [row] = patch.insert
       return { ...row, config: structuredClone(row.config), inject: ['shellSelection'] }
@@ -362,7 +365,10 @@ if (official.skip) {
     const patch = loadOverlayPatches('dsh-shell test', fileURLToPath(new URL('../cordis.patch.yml', import.meta.url)))
     const warnings = []
     const result = composeEntries([[{ insert: authored }], patch], message => warnings.push(message))
-    assert.deepEqual(warnings, [])
+    const expectedWarnings = presets.some(row => row.id === 'preset-cordis')
+      ? []
+      : ['patch: entry "preset-cordis" not found']
+    assert.deepEqual(warnings, expectedWarnings)
     for (const id of ['bash-sandbox', 'pwsh-sandbox']) {
       const original = authored.find(row => row.id === id)
       const composed = result.find(row => row.id === id)
@@ -395,7 +401,7 @@ if (official.skip) {
     t.after(() => harness.dispose())
     assert.equal(harness.ctx.get('shellSelection').selected.id, 'default')
     assert.equal(harness.sections.length, 0)
-    assert.equal(harness.registered.size, 5)
+    assert.equal(harness.registered.size, harness.rows.length + 1)
     for (const row of [...harness.rows, harness.custom]) {
       const entry = harness.ctx.loader.resolve(row.id)
       assert.deepEqual(entry.options.config, row.config)
@@ -420,7 +426,7 @@ if (official.skip) {
     } }, authored)
     await fiber.await()
     assert.equal(resolved, authored)
-    assert.equal(harness.registered.size, 5)
+    assert.equal(harness.registered.size, harness.rows.length + 1)
   })
 
   test('Auto and Manual adapt only official preset runtime copies and preserve authored overrides', async t => {
@@ -517,7 +523,7 @@ if (official.skip) {
     await harness.indexEntry.fiber.await()
     assert.equal(harness.ctx.get('shellSelection').selected.id, 'default')
     assert.equal(hooks(), activeHooks)
-    assert.equal(harness.registered.size, 5)
+    assert.equal(harness.registered.size, harness.rows.length + 1)
     // A fresh runtime is a legitimate restart boundary, not a process-global pin.
     const fresh = await presetFixture('auto')
     t.after(() => fresh.dispose())
@@ -546,7 +552,7 @@ if (official.skip) {
     await harness.ctx.loader.await()
     await harness.indexEntry.fiber.await()
     assert.equal(harness.ctx.get('shellSelection').selected, startupSelection)
-    assert.equal(harness.registered.size, 5)
+    assert.equal(harness.registered.size, harness.rows.length + 1)
   })
 
   if (!windows) {

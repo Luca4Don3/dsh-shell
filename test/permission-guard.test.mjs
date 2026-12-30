@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  AUTO_PRESET, FULL_ACCESS_PRESET, captureAutoSessions, installAutoPermissionGuard,
+  AUTO_PRESET, FULL_ACCESS_PRESET, WORKSPACE_WRITE_PRESET, captureAutoSessions, installAutoPermissionGuard,
   isGuardedFiber, restoreAutoSessions, snapshotStore,
 } from '../permission-guard.mjs'
 
@@ -54,6 +54,24 @@ test('restores sessions auto-review flipped to full access during a reload', () 
   assert.deepEqual(restoreAutoSessions(nextPresets, host.sessions, store, 2000), ['a', 'c'])
   assert.equal(host.state.get('a'), AUTO_PRESET)
   assert.equal(host.state.get('b'), 'workspace-write')
+  assert.equal(store.size, 0)
+})
+
+test('restores sessions auto-review flipped to workspace-write (DSH 0.4.1+) during a reload', () => {
+  const host = fakeHost({ a: AUTO_PRESET, b: WORKSPACE_WRITE_PRESET, c: AUTO_PRESET })
+  const store = new Map()
+  assert.equal(captureAutoSessions(host.presets, host.sessions, store, 1000, host.approval), 2)
+  // DSH 0.4.1+ auto-review teardown moves Auto sessions to workspace-write (or danger-full-access with open terminals).
+  host.state.set('a', WORKSPACE_WRITE_PRESET)
+  host.state.set('c', FULL_ACCESS_PRESET)
+  host.setAuto(false)
+  const nextPresets = host.makePresets()
+  assert.deepEqual(restoreAutoSessions(nextPresets, host.sessions, store, 2000), [])
+  host.setAuto(true)
+  assert.deepEqual(restoreAutoSessions(nextPresets, host.sessions, store, 2000), ['a', 'c'])
+  assert.equal(host.state.get('a'), AUTO_PRESET)
+  assert.equal(host.state.get('b'), WORKSPACE_WRITE_PRESET)
+  assert.equal(host.state.get('c'), AUTO_PRESET)
   assert.equal(store.size, 0)
 })
 
